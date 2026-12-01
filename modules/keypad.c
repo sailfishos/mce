@@ -424,7 +424,7 @@ keypad_set_mode(int backlight_mode)
 }
 
 static gint  keypad_brightness_active = -1;
-static gint  keypad_brightness_target = 0;
+static gint  keypad_brightness_target = -1;
 static guint keypad_brightness_commit_id = 0;
 
 /** Timer callback for setting backlight hw brightness
@@ -460,6 +460,9 @@ keypad_commit_brightness(void)
         mce_log(LL_DEBUG, "delayed brightness commit: forced");
         g_source_remove(keypad_brightness_commit_id), keypad_brightness_commit_id = 0;
     }
+
+    if( keypad_brightness_target < 0 )
+        keypad_brightness_target = 0;
 
     if( keypad_brightness_active != keypad_brightness_target ) {
         mce_log(LL_DEBUG, "keypad_brightness_active: %d -> %d", keypad_brightness_active, keypad_brightness_target);
@@ -1423,10 +1426,13 @@ g_module_unload(GModule *module)
     keypad_dbus_quit();
     keypad_datapipe_quit();
     keypad_settings_quit();
+
+    keypad_set_brightness(0);
+    keypad_commit_brightness();
+
     keypad_config_quit();
 
     /* Do not leave timers behind */
     keypad_cancel_backlight_timeout();
     keypad_indicator_cancel_timeout();
-    keypad_commit_brightness();
 }
