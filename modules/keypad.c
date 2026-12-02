@@ -423,9 +423,16 @@ keypad_set_mode(int backlight_mode)
     }
 }
 
+/** Normal debounce delay: going through idle callback suffices */
+#define COMMIT_DELAY_DEFAULT 0
+
+/** During MCE startup: allow some time for async sensor state discovery */
+#define COMMIT_DELAY_INITIAL 1000
+
 static gint  keypad_brightness_active = -1;
 static gint  keypad_brightness_target = -1;
 static guint keypad_brightness_commit_id = 0;
+static guint keypad_brightness_commit_delay = COMMIT_DELAY_INITIAL;
 
 /** Timer callback for setting backlight hw brightness
  *
@@ -443,6 +450,8 @@ keypad_brightness_commit_cb(gpointer aptr)
     mce_log(LL_DEBUG, "delayed brightness commit: triggered");
 
     keypad_brightness_commit_id = 0;
+
+    keypad_brightness_commit_delay = COMMIT_DELAY_DEFAULT;
 
     keypad_commit_brightness();
 
@@ -492,7 +501,12 @@ keypad_set_brightness(gint brightness)
 
         if( !keypad_brightness_commit_id ) {
             mce_log(LL_DEBUG, "delayed brightness commit: scheduled");
-            keypad_brightness_commit_id = g_idle_add(keypad_brightness_commit_cb, NULL);
+
+            if( keypad_brightness_commit_delay <= 0 )
+                keypad_brightness_commit_id = g_idle_add(keypad_brightness_commit_cb, NULL);
+            else
+                keypad_brightness_commit_id = g_timeout_add(keypad_brightness_commit_delay,
+                                                            keypad_brightness_commit_cb, NULL);
         }
     }
 }
