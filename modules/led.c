@@ -61,12 +61,6 @@ static const char *bool_repr(bool val)
 	return val ? "true" : "false";
 }
 
-#if 0 // DEBUG: make all logging from this module "critical"
-# undef mce_log
-# define mce_log(LEV, FMT, ARGS...) \
-	mce_log_file(LL_CRIT, __FILE__, __FUNCTION__, FMT , ## ARGS)
-#endif
-
 /** Module name */
 #define MODULE_NAME		"led"
 
@@ -105,13 +99,6 @@ static guint    sw_breathing_enabled_setting_id = 0;
 /** Setting: battery level at which sw breathing is disabled */
 static gint  sw_breathing_battery_limit = MCE_DEFAULT_LED_SW_BREATH_BATTERY_LIMIT;
 static guint sw_breathing_battery_limit_setting_id = 0;
-
-/**
- * Size of each LED channel
- *
- * Multiply the channel size by 2 since we store hexadecimal ASCII
- */
-#define CHANNEL_SIZE		32 * 2
 
 /** Structure holding LED patterns
  *
@@ -513,13 +500,6 @@ EXIT:
 static void led_pattern_update_eligible(pattern_struct *self)
 {
 	bool eligible = true;
-
-#if 0 /* While this can be useful when actively debugging led
-       * activation logic, it creates so much noise that using
-       * debug verbosity becomes impossible - do not compile in
-       * by default. */
-	mce_log(LL_DEBUG, "pattern: %s, active: %d, enabled: %d", self->name, self->active, self->enabled);
-#endif
 
 	/* If the pattern is deactivated, ignore */
 	if( !self->active )
@@ -1610,7 +1590,6 @@ static gboolean led_enable_dbus_cb(DBusMessage *const msg)
 		status = TRUE;
 	}
 
-//EXIT:
 	return status;
 }
 
@@ -1638,7 +1617,6 @@ static gboolean led_disable_dbus_cb(DBusMessage *const msg)
 		status = TRUE;
 	}
 
-//EXIT:
 	return status;
 }
 
