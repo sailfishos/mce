@@ -22,64 +22,64 @@
  * License along with mce.  If not, see <http://www.gnu.org/licenses/>.
  */
 #ifndef LED_H_
-#define LED_H_
+# define LED_H_
 
 /* ========================================================================= *
  * Configuration
  * ========================================================================= */
 
 /** Name of LED configuration group */
-#define MCE_CONF_LED_GROUP			"LED"
+# define MCE_CONF_LED_GROUP                      "LED"
 
 /** Name of configuration key for the list of required LED patterns */
-#define MCE_CONF_LED_PATTERNS_REQUIRED		"LEDPatternsRequired"
+# define MCE_CONF_LED_PATTERNS_REQUIRED          "LEDPatternsRequired"
 
 /** Name of configuration key for the list of disabled LED patterns */
-#define MCE_CONF_LED_PATTERNS_DISABLED		"LEDPatternsDisabled"
+# define MCE_CONF_LED_PATTERNS_DISABLED          "LEDPatternsDisabled"
 
 /** Name of configuration key for the list of LED Pattern combination-rules */
-#define MCE_CONF_LED_COMBINATION_RULES		"CombinationRules"
+# define MCE_CONF_LED_COMBINATION_RULES          "CombinationRules"
 
 /**
  * Name of LED RGB pattern configuration group for libhybris
  */
-#define MCE_CONF_LED_PATTERN_HYBRIS_GROUP	"LEDPatternHybris"
+# define MCE_CONF_LED_PATTERN_HYBRIS_GROUP       "LEDPatternHybris"
 
 /** Name of LED RGB pattern breathing configuration group
  */
-#define MCE_CONF_LED_PATTERN_BREATHING_GROUP "LEDPatternBreathingOverride"
+# define MCE_CONF_LED_PATTERN_BREATHING_GROUP "LEDPatternBreathingOverride"
 
 /* ========================================================================= *
  * Settings
  * ========================================================================= */
 
 /** Prefix for led setting keys */
-#define MCE_SETTING_LED_PATH			"/system/osso/dsm/leds"
+# define MCE_SETTING_LED_PATH                    "/system/osso/dsm/leds"
 
 /** Whether sw based led breathing is enabled */
-#define MCE_SETTING_LED_SW_BREATH_ENABLED	MCE_SETTING_LED_PATH"/sw_breath_enabled"
-#define MCE_DEFAULT_LED_SW_BREATH_ENABLED	true
+# define MCE_SETTING_LED_SW_BREATH_ENABLED       MCE_SETTING_LED_PATH"/sw_breath_enabled"
+# define MCE_DEFAULT_LED_SW_BREATH_ENABLED       true
 
 /** Mimimum battery level to allow led breathing without charger */
-#define MCE_SETTING_LED_SW_BREATH_BATTERY_LIMIT	MCE_SETTING_LED_PATH"/sw_breath_battery_limit"
-#define MCE_DEFAULT_LED_SW_BREATH_BATTERY_LIMIT	101
+# define MCE_SETTING_LED_SW_BREATH_BATTERY_LIMIT MCE_SETTING_LED_PATH"/sw_breath_battery_limit"
+# define MCE_DEFAULT_LED_SW_BREATH_BATTERY_LIMIT 101
 
 /** LED brightness filtering mode */
-# define MCE_SETTING_LED_ALS_AUTOBRIGHTNESS     MCE_SETTING_LED_PATH "/als_autobrightness"
-# define MCE_DEFAULT_LED_ALS_AUTOBRIGHTNESS     true
+# define MCE_SETTING_LED_ALS_AUTOBRIGHTNESS      MCE_SETTING_LED_PATH "/als_autobrightness"
+# define MCE_DEFAULT_LED_ALS_AUTOBRIGHTNESS      true
 
 /** Default value for LED pattern enabled settings
  *
  * Note: Keynames are dynamically constructed from MCE_SETTING_LED_PATH
  *       prefix and led pattern name.
  */
-#define MCE_DEFAULT_LED_PATTERN_ENABLED		true
+# define MCE_DEFAULT_LED_PATTERN_ENABLED         true
 
 /* ========================================================================= *
  * HW Constants
  * ========================================================================= */
 
 /** Maximum libhybris led brightness */
-#define MAXIMUM_HYBRIS_LED_BRIGHTNESS		100	/* % */
+# define MAXIMUM_HYBRIS_LED_BRIGHTNESS           100     /* % */
 
 #endif /* LED_H_ */

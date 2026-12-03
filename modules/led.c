@@ -58,23 +58,23 @@
  */
 static const char *bool_repr(bool val)
 {
-	return val ? "true" : "false";
+    return val ? "true" : "false";
 }
 
 /** Module name */
-#define MODULE_NAME		"led"
+#define MODULE_NAME             "led"
 
 /** Functionality provided by this module */
 static const gchar *const provides[] = { MODULE_NAME, NULL };
 
 /** Module information */
 G_MODULE_EXPORT module_info_struct module_info = {
-	/** Name of the module */
-	.name = MODULE_NAME,
-	/** Module provides */
-	.provides = provides,
-	/** Module priority */
-	.priority = 100
+    /** Name of the module */
+    .name = MODULE_NAME,
+    /** Module provides */
+    .provides = provides,
+    /** Module priority */
+    .priority = 100
 };
 
 /** The pattern queue */
@@ -105,30 +105,30 @@ static guint sw_breathing_battery_limit_setting_id = 0;
  * Keep led_pattern_create() and led_pattern_delete() in sync.
  */
 typedef struct {
-	gchar *name;			/**< Pattern name */
-	gint priority;			/**< Pattern priority */
-	gint policy;			/**< Show pattern when screen is on? */
-	gint timeout;			/**< Auto-deactivate timeout in seconds */
-	mce_hbtimer_t *timeout_id;	/**< Timer for auto-deactivate */
-	gint on_period;			/**< Pattern on-period in ms  */
-	gint off_period;		/**< Pattern off-period in ms  */
-	gint brightness;		/**< Pattern brightness */
-	gboolean active;		/**< Is the pattern active? */
-	gboolean enabled;		/**< Is the pattern enabled? */
-	guint setting_id;		/**< Callback ID for GConf entry */
-	guint rgb_color;                /**< RGB24 data for libhybris use */
-	gboolean undecided;		/**< Flag for policy=6 lock in */
-	bool eligible;                  /**< Pattern could be the active one */
-	bool eligible_hybris;           /**< State reported to hybris plugin */
-	bool breathing;                 /**< Block suspend to allow breathing */
+    gchar *name;                    /**< Pattern name */
+    gint priority;                  /**< Pattern priority */
+    gint policy;                    /**< Show pattern when screen is on? */
+    gint timeout;                   /**< Auto-deactivate timeout in seconds */
+    mce_hbtimer_t *timeout_id;      /**< Timer for auto-deactivate */
+    gint on_period;                 /**< Pattern on-period in ms  */
+    gint off_period;                /**< Pattern off-period in ms  */
+    gint brightness;                /**< Pattern brightness */
+    gboolean active;                /**< Is the pattern active? */
+    gboolean enabled;               /**< Is the pattern enabled? */
+    guint setting_id;               /**< Callback ID for GConf entry */
+    guint rgb_color;                /**< RGB24 data for libhybris use */
+    gboolean undecided;             /**< Flag for policy=6 lock in */
+    bool eligible;                  /**< Pattern could be the active one */
+    bool eligible_hybris;           /**< State reported to hybris plugin */
+    bool breathing;                 /**< Block suspend to allow breathing */
 } pattern_struct;
 
 /** Pattern combination rule struct; this is also used for cross-referencing */
 typedef struct {
-	/** Name of the combined pattern */
-	gchar *rulename;
-	/** List of pre-requisite patterns */
-	GQueue *pre_requisites;
+    /** Name of the combined pattern */
+    gchar *rulename;
+    /** List of pre-requisite patterns */
+    GQueue *pre_requisites;
 } combination_rule_struct;
 
 /** Pointer to the top pattern */
@@ -139,13 +139,13 @@ static gint active_brightness = -1;
 
 /** LED type */
 typedef enum {
-	/** LED type unset */
-	LED_TYPE_UNSET = -1,
-	/** No LED available */
-	LED_TYPE_NONE = 0,
+    /** LED type unset */
+    LED_TYPE_UNSET = -1,
+    /** No LED available */
+    LED_TYPE_NONE = 0,
 #ifdef ENABLE_HYBRIS
-	/** Android adaptation via libhybris */
-	LED_TYPE_HYBRIS = 6,
+    /** Android adaptation via libhybris */
+    LED_TYPE_HYBRIS = 6,
 #endif
 } led_type_t;
 
@@ -265,7 +265,6 @@ static void              led_update_active_pattern                   (void);
 static void              led_set_active_pattern                      (pattern_struct *pattern);
 static void              led_set_enabled                             (bool enable);
 
-
 G_MODULE_EXPORT const gchar *g_module_check_init        (GModule *module);
 G_MODULE_EXPORT void         g_module_unload            (GModule *module);
 
@@ -281,25 +280,25 @@ G_MODULE_EXPORT void         g_module_unload            (GModule *module);
  */
 static gboolean util_display_is_off_enough(display_state_t state)
 {
-	gboolean is_off = TRUE;
+    gboolean is_off = TRUE;
 
-	switch( state ) {
-	case MCE_DISPLAY_ON:
-	case MCE_DISPLAY_DIM:
-	case MCE_DISPLAY_UNDEF:
-		is_off = FALSE;
-		break;
+    switch( state ) {
+    case MCE_DISPLAY_ON:
+    case MCE_DISPLAY_DIM:
+    case MCE_DISPLAY_UNDEF:
+        is_off = FALSE;
+        break;
 
-	default:
-	case MCE_DISPLAY_OFF:
-	case MCE_DISPLAY_LPM_OFF:
-	case MCE_DISPLAY_LPM_ON:
-	case MCE_DISPLAY_POWER_UP:
-	case MCE_DISPLAY_POWER_DOWN:
-		break;
-	}
+    default:
+    case MCE_DISPLAY_OFF:
+    case MCE_DISPLAY_LPM_OFF:
+    case MCE_DISPLAY_LPM_ON:
+    case MCE_DISPLAY_POWER_UP:
+    case MCE_DISPLAY_POWER_DOWN:
+        break;
+    }
 
-	return is_off;
+    return is_off;
 }
 
 /** Monotonic time stamp helper
@@ -308,26 +307,26 @@ static gboolean util_display_is_off_enough(display_state_t state)
  */
 static void util_get_monotime(struct timeval *tv)
 {
-	struct timespec ts;
+    struct timespec ts;
 
 #ifdef CLOCK_BOOTTIME
-	if( clock_gettime(CLOCK_BOOTTIME, &ts) == 0 )
-		goto CONVERT;
+    if( clock_gettime(CLOCK_BOOTTIME, &ts) == 0 )
+        goto CONVERT;
 #endif
 
 #ifdef CLOCK_MONOTIME
-	if( clock_gettime(CLOCK_MONOTIME, &ts) == 0 )
-		goto CONVERT;
+    if( clock_gettime(CLOCK_MONOTIME, &ts) == 0 )
+        goto CONVERT;
 #endif
-	if( gettimeofday(tv, 0) != 0 )
-		timerclear(tv);
+    if( gettimeofday(tv, 0) != 0 )
+        timerclear(tv);
 
-	goto EXIT;
+    goto EXIT;
 
 CONVERT:
-	TIMESPEC_TO_TIMEVAL(tv, &ts);
+    TIMESPEC_TO_TIMEVAL(tv, &ts);
 EXIT:
-	return;
+    return;
 }
 
 /* ========================================================================= *
@@ -343,7 +342,7 @@ EXIT:
  */
 static int string_list_compare_item_cb(const void *a, const void *b)
 {
-	return strcmp(*(const char **)a, *(const char **)b);
+    return strcmp(*(const char **)a, *(const char **)b);
 }
 
 /** Sort array of led pattern names and remove duplicates
@@ -352,38 +351,38 @@ static int string_list_compare_item_cb(const void *a, const void *b)
  */
 static void string_list_remove_duplicates(gchar **list)
 {
-	size_t i,k,n;
-	gchar *s;
+    size_t i,k,n;
+    gchar *s;
 
-	if( !list )
-		goto EXIT;
+    if( !list )
+        goto EXIT;
 
-	/* remove empty strings */
-	for( n = 0, k = 0; (s = list[k]); ++k ) {
-		if( *s )
-			list[n++] = s;
-		else
-			g_free(s);
-	}
-	list[n] = 0;
+    /* remove empty strings */
+    for( n = 0, k = 0; (s = list[k]); ++k ) {
+        if( *s )
+            list[n++] = s;
+        else
+            g_free(s);
+    }
+    list[n] = 0;
 
-	if( n < 2 )
-		goto EXIT;
+    if( n < 2 )
+        goto EXIT;
 
-	/* sort elements */
-	qsort(list, n, sizeof *list, string_list_compare_item_cb);
+    /* sort elements */
+    qsort(list, n, sizeof *list, string_list_compare_item_cb);
 
-	/* remove duplicate entries */
-	for( i = 0, k = 1; k < n; ++k ) {
-		s = list[k];
-		if( strcmp(list[i], s) )
-			list[++i] = s;
-		else
-			g_free(s);
-	}
-	list[i+1] = 0;
+    /* remove duplicate entries */
+    for( i = 0, k = 1; k < n; ++k ) {
+        s = list[k];
+        if( strcmp(list[i], s) )
+            list[++i] = s;
+        else
+            g_free(s);
+    }
+    list[i+1] = 0;
 EXIT:
-	return;
+    return;
 }
 
 /** Name exists in array of led pattern names predicate
@@ -395,15 +394,15 @@ EXIT:
  */
 static gboolean string_list_includes_item(gchar **list, const gchar *elem)
 {
-	if( !list || !elem )
-		return FALSE;
+    if( !list || !elem )
+        return FALSE;
 
-	for( size_t i = 0; list[i]; ++i ) {
-		if( !strcmp(list[i], elem) )
-			return TRUE;
-	}
+    for( size_t i = 0; list[i]; ++i ) {
+        if( !strcmp(list[i], elem) )
+            return TRUE;
+    }
 
-	return FALSE;
+    return FALSE;
 }
 
 /* ========================================================================= *
@@ -421,18 +420,18 @@ static gboolean string_list_includes_item(gchar **list, const gchar *elem)
  *         or greater than the priority of entry2
  */
 static gint led_pattern_sort_by_priority_cb(gconstpointer entry1,
-					    gconstpointer entry2,
-					    gpointer userdata) G_GNUC_PURE;
+                                            gconstpointer entry2,
+                                            gpointer userdata) G_GNUC_PURE;
 static gint led_pattern_sort_by_priority_cb(gconstpointer entry1,
-					    gconstpointer entry2,
-					    gpointer userdata)
+                                            gconstpointer entry2,
+                                            gpointer userdata)
 {
-	pattern_struct *psp1 = (pattern_struct *)entry1;
-	pattern_struct *psp2 = (pattern_struct *)entry2;
+    pattern_struct *psp1 = (pattern_struct *)entry1;
+    pattern_struct *psp2 = (pattern_struct *)entry2;
 
-	(void)userdata;
+    (void)userdata;
 
-	return psp1->priority - psp2->priority;
+    return psp1->priority - psp2->priority;
 }
 
 /**
@@ -447,17 +446,17 @@ static gint led_pattern_sort_by_priority_cb(gconstpointer entry1,
 static gint led_pattern_find_by_name_cb(gconstpointer data, gconstpointer userdata) G_GNUC_PURE;
 static gint led_pattern_find_by_name_cb(gconstpointer data, gconstpointer userdata)
 {
-	pattern_struct *psp;
+    pattern_struct *psp;
 
-	if (data == NULL || userdata == NULL)
-		return -1;
+    if (data == NULL || userdata == NULL)
+        return -1;
 
-	psp = (pattern_struct *)data;
+    psp = (pattern_struct *)data;
 
-	if (psp->name == NULL)
-		return -1;
+    if (psp->name == NULL)
+        return -1;
 
-	return strcmp(psp->name, (gchar *)userdata);
+    return strcmp(psp->name, (gchar *)userdata);
 }
 
 /**
@@ -470,14 +469,14 @@ static gint led_pattern_find_by_name_cb(gconstpointer data, gconstpointer userda
  */
 static gint led_pattern_find_by_setting_id_cb(gconstpointer data, gconstpointer userdata)
 {
-	pattern_struct *psp;
+    pattern_struct *psp;
 
-	if ((data == NULL) || (userdata == NULL))
-		return -1;
+    if ((data == NULL) || (userdata == NULL))
+        return -1;
 
-	psp = (pattern_struct *)data;
+    psp = (pattern_struct *)data;
 
-	return psp->setting_id != *(guint *)userdata;
+    return psp->setting_id != *(guint *)userdata;
 }
 
 /** Timeout callback for LED patterns
@@ -488,12 +487,12 @@ static gint led_pattern_find_by_setting_id_cb(gconstpointer data, gconstpointer 
  */
 static gboolean led_pattern_timeout_cb(gpointer data)
 {
-	pattern_struct *psp = data;
+    pattern_struct *psp = data;
 
-	led_pattern_set_active(psp, FALSE);
-	led_update_active_pattern();
+    led_pattern_set_active(psp, FALSE);
+    led_update_active_pattern();
 
-	return FALSE;
+    return FALSE;
 }
 
 /** Setter for led pattern active property
@@ -510,47 +509,47 @@ static gboolean led_pattern_timeout_cb(gpointer data)
  */
 static void led_pattern_set_active(pattern_struct *self, gboolean active)
 {
-	DBusMessage *msg = NULL;
+    DBusMessage *msg = NULL;
 
-	if( !self )
-		goto EXIT;
+    if( !self )
+        goto EXIT;
 
-	if( self->active == active )
-		goto EXIT;
+    if( self->active == active )
+        goto EXIT;
 
-	self->active = active;
+    self->active = active;
 
-	if( !self->enabled )
-		goto EXIT;
+    if( !self->enabled )
+        goto EXIT;
 
-	if( self->active )
-		mce_hbtimer_start(self->timeout_id);
-	else
-		mce_hbtimer_stop(self->timeout_id);
+    if( self->active )
+        mce_hbtimer_start(self->timeout_id);
+    else
+        mce_hbtimer_stop(self->timeout_id);
 
-	mce_log(LL_DEVEL, "led pattern %s %sactivated",
-		self->name, self->active ? "" : "de");
+    mce_log(LL_DEVEL, "led pattern %s %sactivated",
+            self->name, self->active ? "" : "de");
 
-	const char *member = (self->active ?
-			      MCE_LED_PATTERN_ACTIVATED_SIG :
-			      MCE_LED_PATTERN_DEACTIVATED_SIG);
+    const char *member = (self->active ?
+                          MCE_LED_PATTERN_ACTIVATED_SIG :
+                          MCE_LED_PATTERN_DEACTIVATED_SIG);
 
-	msg = dbus_new_signal(MCE_SIGNAL_PATH, MCE_SIGNAL_IF, member);
+    msg = dbus_new_signal(MCE_SIGNAL_PATH, MCE_SIGNAL_IF, member);
 
-	if( !dbus_message_append_args(msg,
-				     DBUS_TYPE_STRING, &self->name,
-				     DBUS_TYPE_INVALID) ) {
-		mce_log(LL_ERR, "failed to construct %s signal", member);
-		goto EXIT;
-	}
+    if( !dbus_message_append_args(msg,
+                                  DBUS_TYPE_STRING, &self->name,
+                                  DBUS_TYPE_INVALID) ) {
+        mce_log(LL_ERR, "failed to construct %s signal", member);
+        goto EXIT;
+    }
 
-	dbus_send_message(msg), msg = 0;
+    dbus_send_message(msg), msg = 0;
 
 EXIT:
-	if( msg )
-		dbus_message_unref(msg);
+    if( msg )
+        dbus_message_unref(msg);
 
-	return;
+    return;
 }
 
 /** Recalculate pattern eligible property
@@ -565,72 +564,72 @@ EXIT:
  */
 static void led_pattern_update_eligible(pattern_struct *self)
 {
-	bool eligible = true;
+    bool eligible = true;
 
-	/* If the pattern is deactivated, ignore */
-	if( !self->active )
-		goto NEGATIVE;
+    /* If the pattern is deactivated, ignore */
+    if( !self->active )
+        goto NEGATIVE;
 
-	/* If the pattern is disabled through GConf, ignore */
-	if( !self->enabled )
-		goto NEGATIVE;
+    /* If the pattern is disabled through GConf, ignore */
+    if( !self->enabled )
+        goto NEGATIVE;
 
-	/* If the LED is disabled,
-	 * only patterns with visibility 5 are shown
-	 */
-	if( !led_enabled && self->policy != 5 )
-		goto NEGATIVE;
+    /* If the LED is disabled,
+     * only patterns with visibility 5 are shown
+     */
+    if( !led_enabled && self->policy != 5 )
+        goto NEGATIVE;
 
-	/* Always show pattern with visibility 3 or 5 */
-	if( self->policy == 3 || self->policy == 5 )
-		goto POSITIVE;
+    /* Always show pattern with visibility 3 or 5 */
+    if( self->policy == 3 || self->policy == 5 )
+        goto POSITIVE;
 
-	/* Show pattern with visibility 7 if display is dimmed */
-	if( self->policy == 7 ) {
-		if( display_state_curr == MCE_DISPLAY_DIM )
-			goto POSITIVE;
-		goto NEGATIVE;
-	}
+    /* Show pattern with visibility 7 if display is dimmed */
+    if( self->policy == 7 ) {
+        if( display_state_curr == MCE_DISPLAY_DIM )
+            goto POSITIVE;
+        goto NEGATIVE;
+    }
 
-	/* Acting dead behaviour */
-	if( system_state == MCE_SYSTEM_STATE_ACTDEAD ) {
-		/* If we're in acting dead,
-		 * show patterns with visibility 4
-		 */
-		if( self->policy == 4 )
-			goto POSITIVE;
+    /* Acting dead behaviour */
+    if( system_state == MCE_SYSTEM_STATE_ACTDEAD ) {
+        /* If we're in acting dead,
+         * show patterns with visibility 4
+         */
+        if( self->policy == 4 )
+            goto POSITIVE;
 
-		/* If we're in acting dead
-		 * and the display is off, show pattern
-		 */
-		if( util_display_is_off_enough(display_state_curr) && self->policy == 2 )
-			goto POSITIVE;
+        /* If we're in acting dead
+         * and the display is off, show pattern
+         */
+        if( util_display_is_off_enough(display_state_curr) && self->policy == 2 )
+            goto POSITIVE;
 
-		/* If the display is on and visibility is 2,
-		 * or if visibility is 1/0, ignore pattern
-		 */
-		goto NEGATIVE;
-	}
+        /* If the display is on and visibility is 2,
+         * or if visibility is 1/0, ignore pattern
+         */
+        goto NEGATIVE;
+    }
 
-	/* If the display is off or in low power mode,
-	 * we can use any active pattern
-	 */
-	if( util_display_is_off_enough(display_state_curr) )
-		goto POSITIVE;
+    /* If the display is off or in low power mode,
+     * we can use any active pattern
+     */
+    if( util_display_is_off_enough(display_state_curr) )
+        goto POSITIVE;
 
-	/* If the pattern should be shown with screen on, use it */
-	if( self->policy == 1 )
-		goto POSITIVE;
+    /* If the pattern should be shown with screen on, use it */
+    if( self->policy == 1 )
+        goto POSITIVE;
 
 NEGATIVE:
-	eligible = false;
+    eligible = false;
 
 POSITIVE:
-	if( self->eligible != eligible ) {
-		mce_log(LL_DEBUG, "pattern: %s, eligible: %s -> %s",
-			self->name, bool_repr(self->eligible), bool_repr(eligible));
-		self->eligible = eligible;
-	}
+    if( self->eligible != eligible ) {
+        mce_log(LL_DEBUG, "pattern: %s, eligible: %s -> %s",
+                self->name, bool_repr(self->eligible), bool_repr(eligible));
+        self->eligible = eligible;
+    }
 }
 
 /** Forward pattern eligible property changes to hybris plugin
@@ -640,11 +639,11 @@ POSITIVE:
 static void led_pattern_sync_eligible(pattern_struct *self)
 {
 #ifdef ENABLE_HYBRIS
-	if( self->eligible_hybris != self->eligible ) {
-		self->eligible_hybris = self->eligible;
-		if( led_backend_type() == LED_TYPE_HYBRIS )
-			mce_hybris_indicator_set_active(self->name, self->eligible_hybris);
-	}
+    if( self->eligible_hybris != self->eligible ) {
+        self->eligible_hybris = self->eligible;
+        if( led_backend_type() == LED_TYPE_HYBRIS )
+            mce_hybris_indicator_set_active(self->name, self->eligible_hybris);
+    }
 #endif
 }
 
@@ -656,51 +655,51 @@ static void led_pattern_sync_eligible(pattern_struct *self)
  */
 static bool led_pattern_can_breathe(const pattern_struct *self)
 {
-	/* FIXME: This should be directly available in the pattern
-	 *        configuration. But until we know better what is
-	 *        needed and how to configure it, heuristics are
-	 *        used to determine whether a pattern should be
-	 *        turned in to breathing kind or not. */
+    /* FIXME: This should be directly available in the pattern
+     *        configuration. But until we know better what is
+     *        needed and how to configure it, heuristics are
+     *        used to determine whether a pattern should be
+     *        turned in to breathing kind or not. */
 
-	/* Assume no pattern is breathable */
-	bool breathe = false;
+    /* Assume no pattern is breathable */
+    bool breathe = false;
 
-	/* What we want to breathe are the normal blinking indicator
-	 * patterns. By default these have the following characteristics
-	 *  - "on_period"  = 500 ms
-	 *  - "off_period" = 1500 ... 2500 ms
-	 *
-	 * Extend these bounds in case the users have edited the
-	 * defaults, or added new patterns.
-	 */
+    /* What we want to breathe are the normal blinking indicator
+     * patterns. By default these have the following characteristics
+     *  - "on_period"  = 500 ms
+     *  - "off_period" = 1500 ... 2500 ms
+     *
+     * Extend these bounds in case the users have edited the
+     * defaults, or added new patterns.
+     */
 
-	int normal_pattern_minimum_on_period  =  250; // [ms]
-	int normal_pattern_maximum_on_period  = 1500; // [ms]
+    int normal_pattern_minimum_on_period  =  250; // [ms]
+    int normal_pattern_maximum_on_period  = 1500; // [ms]
 
-	int normal_pattern_minimum_off_period =  250; // [ms]
-	int normal_pattern_maximum_off_period = 5000; // [ms]
+    int normal_pattern_minimum_off_period =  250; // [ms]
+    int normal_pattern_maximum_off_period = 5000; // [ms]
 
-	/* Then assume anything out of those limits probably
-	 * a) is unbreathable static pattern
-	 * b) is rapid panic pattern
-	 * c) is custom beacon with short on, long off cycle
-	 * d) has too short rise time for timer based adjustments
-	 * e) has so long fall time that breathing is unnoticeable
-	 *    and should not be made to breathe.
-	 */
+    /* Then assume anything out of those limits probably
+     * a) is unbreathable static pattern
+     * b) is rapid panic pattern
+     * c) is custom beacon with short on, long off cycle
+     * d) has too short rise time for timer based adjustments
+     * e) has so long fall time that breathing is unnoticeable
+     *    and should not be made to breathe.
+     */
 
-	if( self->on_period  < normal_pattern_minimum_on_period  ||
-	    self->on_period  > normal_pattern_maximum_on_period  ||
-	    self->off_period < normal_pattern_minimum_off_period ||
-	    self->off_period > normal_pattern_maximum_off_period )
-		goto EXIT;
+    if( self->on_period  < normal_pattern_minimum_on_period  ||
+        self->on_period  > normal_pattern_maximum_on_period  ||
+        self->off_period < normal_pattern_minimum_off_period ||
+        self->off_period > normal_pattern_maximum_off_period )
+        goto EXIT;
 
-	/* There is no reason not to breathe */
-	breathe = true;
+    /* There is no reason not to breathe */
+    breathe = true;
 
 EXIT:
 
-	return breathe;
+    return breathe;
 }
 
 /** Check if a led pattern should utilize sw breathing
@@ -711,7 +710,7 @@ EXIT:
  */
 static bool led_pattern_should_breathe(const pattern_struct *self)
 {
-	return self && self->breathing;
+    return self && self->breathing;
 }
 
 /** Check if a led pattern must always utilize sw breathing
@@ -722,35 +721,35 @@ static bool led_pattern_should_breathe(const pattern_struct *self)
  */
 static bool led_pattern_must_breathe(const pattern_struct *self)
 {
-	static const char * const lut[] =
-	{
-		/* Battery full breathes by default. If user has tuned
-		 * the pattern config to disable battery full blinking,
-		 * the led_pattern_can_breathe() should catch it. */
-		MCE_LED_PATTERN_BATTERY_FULL,
+    static const char * const lut[] =
+    {
+        /* Battery full breathes by default. If user has tuned
+         * the pattern config to disable battery full blinking,
+         * the led_pattern_can_breathe() should catch it. */
+        MCE_LED_PATTERN_BATTERY_FULL,
 
-		/* The CSD test has some led patterns that should utilize
-		 * breathing regardless of the breathing settings and/or
-		 * charging status. */
-		MCE_LED_PATTERN_CSD_BINARY_BLINK,
-		MCE_LED_PATTERN_CSD_WHITE_BLINK,
-	};
+        /* The CSD test has some led patterns that should utilize
+         * breathing regardless of the breathing settings and/or
+         * charging status. */
+        MCE_LED_PATTERN_CSD_BINARY_BLINK,
+        MCE_LED_PATTERN_CSD_WHITE_BLINK,
+    };
 
-	bool breathe = false;
+    bool breathe = false;
 
-	if( !self || !self->name )
-		goto EXIT;
+    if( !self || !self->name )
+        goto EXIT;
 
-	for( size_t i = 0; i < G_N_ELEMENTS(lut); ++i ) {
-		if( strcmp(self->name, lut[i]) )
-			continue;
+    for( size_t i = 0; i < G_N_ELEMENTS(lut); ++i ) {
+        if( strcmp(self->name, lut[i]) )
+            continue;
 
-		breathe = true;
-		break;
-	}
+        breathe = true;
+        break;
+    }
 
 EXIT:
-	return breathe;
+    return breathe;
 }
 
 /** Check if pattern is of panic blink type
@@ -764,11 +763,11 @@ EXIT:
  */
 static bool led_pattern_is_panic_blink(const pattern_struct *self)
 {
-	const int min_ms = 1;
-	const int max_ms = 250;
+    const int min_ms = 1;
+    const int max_ms = 250;
 
-	return (self->on_period  >= min_ms && self->on_period  <= max_ms &&
-		self->off_period >= min_ms && self->off_period <= max_ms);
+    return (self->on_period  >= min_ms && self->on_period  <= max_ms &&
+            self->off_period >= min_ms && self->off_period <= max_ms);
 }
 
 /** Check if pattern should be breathing in current system state
@@ -779,36 +778,36 @@ static bool led_pattern_is_panic_blink(const pattern_struct *self)
  */
 static bool led_pattern_needs_breathing(const pattern_struct *self)
 {
-	bool allowed   = false;
-	bool breathing = false;
+    bool allowed   = false;
+    bool breathing = false;
 
-	if( !self ) {
-		// Nope
-	}
-	else if( led_pattern_must_breathe(self) ) {
-		// Special patterns can override settings
-		allowed = true;
-	}
-	else if( !sw_breathing_enabled ) {
-		// Feature disabled in settings
-	}
-	else if( led_pattern_should_breathe(self) ) {
-		// Enabled in pattern settings
-		allowed = true;
-	}
-	else if( display_state_curr != MCE_DISPLAY_OFF ) {
-		// We are not suspending anyway
-		allowed = true;
-	}
-	else if( charger_state == CHARGER_STATE_ON || battery_level >= sw_breathing_battery_limit ) {
-		// Charger connected or battery full enough
-		allowed = true;
-	}
+    if( !self ) {
+        // Nope
+    }
+    else if( led_pattern_must_breathe(self) ) {
+        // Special patterns can override settings
+        allowed = true;
+    }
+    else if( !sw_breathing_enabled ) {
+        // Feature disabled in settings
+    }
+    else if( led_pattern_should_breathe(self) ) {
+        // Enabled in pattern settings
+        allowed = true;
+    }
+    else if( display_state_curr != MCE_DISPLAY_OFF ) {
+        // We are not suspending anyway
+        allowed = true;
+    }
+    else if( charger_state == CHARGER_STATE_ON || battery_level >= sw_breathing_battery_limit ) {
+        // Charger connected or battery full enough
+        allowed = true;
+    }
 
-	if( allowed )
-		breathing = led_pattern_can_breathe(self) || led_pattern_is_panic_blink(self);
+    if( allowed )
+        breathing = led_pattern_can_breathe(self) || led_pattern_is_panic_blink(self);
 
-	return breathing;
+    return breathing;
 }
 
 /** Allocate and initialize led pattern object
@@ -817,20 +816,20 @@ static bool led_pattern_needs_breathing(const pattern_struct *self)
  */
 static pattern_struct *led_pattern_create(void)
 {
-	pattern_struct *self = g_slice_new0(pattern_struct);
+    pattern_struct *self = g_slice_new0(pattern_struct);
 
-	if( !self )
-		goto EXIT;
+    if( !self )
+        goto EXIT;
 
-	self->name            = NULL;
-	self->timeout_id      = 0;
-	self->setting_id      = 0;
-	self->eligible        = false;
-	self->eligible_hybris = false;
-	self->breathing       = false;
+    self->name            = NULL;
+    self->timeout_id      = 0;
+    self->setting_id      = 0;
+    self->eligible        = false;
+    self->eligible_hybris = false;
+    self->breathing       = false;
 
 EXIT:
-	return self;
+    return self;
 }
 
 /** Destroy led pattern object
@@ -839,17 +838,17 @@ EXIT:
  */
 static void led_pattern_delete(pattern_struct *self)
 {
-	if( !self )
-		goto EXIT;
+    if( !self )
+        goto EXIT;
 
-	mce_hbtimer_delete(self->timeout_id);
-	mce_setting_notifier_remove(self->setting_id);
-	free(self->name);
+    mce_hbtimer_delete(self->timeout_id);
+    mce_setting_notifier_remove(self->setting_id);
+    free(self->name);
 
-	g_slice_free(pattern_struct, self);
+    g_slice_free(pattern_struct, self);
 
 EXIT:
-	return;
+    return;
 }
 
 /* ========================================================================= *
@@ -884,20 +883,20 @@ static const struct timeval activity_limit = { .tv_sec = 2, .tv_usec = 0 };
  */
 static void led_datapipe_system_state_trigger(gconstpointer data)
 {
-	system_state_t prev = system_state;
-	system_state = GPOINTER_TO_INT(data);
+    system_state_t prev = system_state;
+    system_state = GPOINTER_TO_INT(data);
 
-	if( prev == system_state )
-		goto EXIT;
+    if( prev == system_state )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "system_state: %s -> %s",
-		system_state_repr(prev),
-		system_state_repr(system_state));
+    mce_log(LL_DEBUG, "system_state: %s -> %s",
+            system_state_repr(prev),
+            system_state_repr(system_state));
 
-	led_update_active_pattern();
+    led_update_active_pattern();
 
 EXIT:
-	return;
+    return;
 }
 
 /** Handle real user activity
@@ -906,12 +905,12 @@ EXIT:
  */
 static void led_datapipe_user_activity_event_trigger(gconstpointer data)
 {
-	(void)data; // the data is irrelevant
+    (void)data; // the data is irrelevant
 
-	if( display_state_curr == MCE_DISPLAY_ON )
-		led_type6_operation(led_type6_revert_cb);
+    if( display_state_curr == MCE_DISPLAY_ON )
+        led_type6_operation(led_type6_revert_cb);
 
-	util_get_monotime(&activity_time);
+    util_get_monotime(&activity_time);
 }
 
 /**
@@ -921,51 +920,51 @@ static void led_datapipe_user_activity_event_trigger(gconstpointer data)
  */
 static void led_datapipe_display_state_curr_trigger(gconstpointer data)
 {
-	display_state_t prev = display_state_curr;
-	display_state_curr = GPOINTER_TO_INT(data);
+    display_state_t prev = display_state_curr;
+    display_state_curr = GPOINTER_TO_INT(data);
 
-	struct timeval tv;
+    struct timeval tv;
 
-	if (prev == display_state_curr)
-		goto EXIT;
+    if (prev == display_state_curr)
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "display_state_curr: %s -> %s",
-		display_state_repr(prev),
-		display_state_repr(display_state_curr));
+    mce_log(LL_DEBUG, "display_state_curr: %s -> %s",
+            display_state_repr(prev),
+            display_state_repr(display_state_curr));
 
-	util_get_monotime(&tv);
-	timersub(&tv, &activity_time, &tv);
+    util_get_monotime(&tv);
+    timersub(&tv, &activity_time, &tv);
 
-	switch( display_state_curr ) {
-	case MCE_DISPLAY_ON:
-		if( timercmp(&tv, &activity_limit, <) )
-			led_type6_operation(led_type6_deactivate_cb);
-		timerclear(&activity_time);
-		break;
+    switch( display_state_curr ) {
+    case MCE_DISPLAY_ON:
+        if( timercmp(&tv, &activity_limit, <) )
+            led_type6_operation(led_type6_deactivate_cb);
+        timerclear(&activity_time);
+        break;
 
-	case MCE_DISPLAY_OFF:
-	case MCE_DISPLAY_LPM_OFF:
-	case MCE_DISPLAY_LPM_ON:
-		if( timercmp(&tv, &activity_limit, <) )
-			led_type6_operation(led_type6_revert_cb);
-		else
-			led_type6_operation(led_type6_lock_in_cb);
-		timerclear(&activity_time);
-		break;
+    case MCE_DISPLAY_OFF:
+    case MCE_DISPLAY_LPM_OFF:
+    case MCE_DISPLAY_LPM_ON:
+        if( timercmp(&tv, &activity_limit, <) )
+            led_type6_operation(led_type6_revert_cb);
+        else
+            led_type6_operation(led_type6_lock_in_cb);
+        timerclear(&activity_time);
+        break;
 
-	default:
-	case MCE_DISPLAY_DIM:
-	case MCE_DISPLAY_UNDEF:
-	case MCE_DISPLAY_POWER_UP:
-	case MCE_DISPLAY_POWER_DOWN:
-		break;
-	}
+    default:
+    case MCE_DISPLAY_DIM:
+    case MCE_DISPLAY_UNDEF:
+    case MCE_DISPLAY_POWER_UP:
+    case MCE_DISPLAY_POWER_DOWN:
+        break;
+    }
 
-	led_update_active_pattern();
-	led_sw_breathing_rethink();
+    led_update_active_pattern();
+    led_sw_breathing_rethink();
 
 EXIT:
-	return;
+    return;
 }
 
 /**
@@ -975,29 +974,29 @@ EXIT:
  */
 static void led_datapipe_led_brightness_trigger(gconstpointer data)
 {
-	gint prev = led_brightness;
-	led_brightness = GPOINTER_TO_INT(data);
+    gint prev = led_brightness;
+    led_brightness = GPOINTER_TO_INT(data);
 
-	if( prev == led_brightness )
-		goto EXIT;
+    if( prev == led_brightness )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "led_brightness: %d -> %d",
-		prev, led_brightness);
+    mce_log(LL_DEBUG, "led_brightness: %d -> %d",
+            prev, led_brightness);
 
-	switch (led_backend_type()) {
+    switch (led_backend_type()) {
 #ifdef ENABLE_HYBRIS
-	case LED_TYPE_HYBRIS:
-		led_hybris_set_brightness(led_brightness);
-		break;
+    case LED_TYPE_HYBRIS:
+        led_hybris_set_brightness(led_brightness);
+        break;
 #endif
-	case LED_TYPE_UNSET:
-	case LED_TYPE_NONE:
-	default:
-		break;
-	}
+    case LED_TYPE_UNSET:
+    case LED_TYPE_NONE:
+    default:
+        break;
+    }
 
 EXIT:
-	return;
+    return;
 }
 
 /**
@@ -1007,13 +1006,13 @@ EXIT:
  */
 static void led_datapipe_led_pattern_activate_trigger(gconstpointer data)
 {
-	const char *name = data;
+    const char *name = data;
 
-	/* The datapipe does not have a state, so we need to
-	 * ignore null data that shows up on initialization */
+    /* The datapipe does not have a state, so we need to
+     * ignore null data that shows up on initialization */
 
-	if( name )
-		led_activate_pattern(name);
+    if( name )
+        led_activate_pattern(name);
 }
 
 /**
@@ -1023,49 +1022,49 @@ static void led_datapipe_led_pattern_activate_trigger(gconstpointer data)
  */
 static void led_datapipe_led_pattern_deactivate_trigger(gconstpointer data)
 {
-	const char *name = data;
+    const char *name = data;
 
-	/* The datapipe does not have a state, so we need to
-	 * ignore null data that shows up on initialization */
+    /* The datapipe does not have a state, so we need to
+     * ignore null data that shows up on initialization */
 
-	if( name )
-		led_deactivate_pattern(data);
+    if( name )
+        led_deactivate_pattern(data);
 }
 
 /** Notification callback function for charger_state_pipe
  */
 static void led_datapipe_charger_state_trigger(gconstpointer data)
 {
-	charger_state_t prev = charger_state;
-	charger_state = GPOINTER_TO_INT(data);
+    charger_state_t prev = charger_state;
+    charger_state = GPOINTER_TO_INT(data);
 
-	if( charger_state == prev )
-		goto EXIT;
+    if( charger_state == prev )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "charger_state: %s -> %s",
-		charger_state_repr(prev),
-		charger_state_repr(charger_state));
+    mce_log(LL_DEBUG, "charger_state: %s -> %s",
+            charger_state_repr(prev),
+            charger_state_repr(charger_state));
 
-	led_sw_breathing_rethink();
+    led_sw_breathing_rethink();
 EXIT:
-	return;
+    return;
 }
 
 /** Notification callback function for battery_level_pipe
  */
 static void led_datapipe_battery_level_trigger(gconstpointer data)
 {
-	int prev = battery_level;
-	battery_level = GPOINTER_TO_INT(data);
+    int prev = battery_level;
+    battery_level = GPOINTER_TO_INT(data);
 
-	if( battery_level == prev )
-		goto EXIT;
+    if( battery_level == prev )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "battery_level: %d -> %d", prev, battery_level);
+    mce_log(LL_DEBUG, "battery_level: %d -> %d", prev, battery_level);
 
-	led_sw_breathing_rethink();
+    led_sw_breathing_rethink();
 EXIT:
-	return;
+    return;
 }
 
 /** Notification callback for devicelock_state_pipe
@@ -1074,23 +1073,23 @@ EXIT:
  */
 static void led_datapipe_devicelock_state_trigger(gconstpointer data)
 {
-	devicelock_state_t prev = devicelock_state;
-	devicelock_state = GPOINTER_TO_INT(data);
+    devicelock_state_t prev = devicelock_state;
+    devicelock_state = GPOINTER_TO_INT(data);
 
-	if( devicelock_state == prev )
-		goto EXIT;
+    if( devicelock_state == prev )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "devicelock_state = %s -> %s",
-		devicelock_state_repr(prev),
-		devicelock_state_repr(devicelock_state));
+    mce_log(LL_DEBUG, "devicelock_state = %s -> %s",
+            devicelock_state_repr(prev),
+            devicelock_state_repr(devicelock_state));
 
-	if( devicelock_state == DEVICELOCK_STATE_UNLOCKED ) {
-		/* Deactivate in case we did not get authenticationChecked(true) event */
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_UNLOCK_FAILED);
-	}
+    if( devicelock_state == DEVICELOCK_STATE_UNLOCKED ) {
+        /* Deactivate in case we did not get authenticationChecked(true) event */
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_UNLOCK_FAILED);
+    }
 
 EXIT:
-	return;
+    return;
 }
 
 /** Handle alarm_ui_state_pipe notifications
@@ -1099,27 +1098,27 @@ EXIT:
  */
 static void led_datapipe_alarm_ui_state_trigger(gconstpointer data)
 {
-	alarm_ui_state_t prev =  alarm_ui_state;
-	alarm_ui_state = GPOINTER_TO_INT(data);
+    alarm_ui_state_t prev =  alarm_ui_state;
+    alarm_ui_state = GPOINTER_TO_INT(data);
 
-	if( alarm_ui_state == prev )
-		goto EXIT;
+    if( alarm_ui_state == prev )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "alarm: %s -> %s", alarm_state_repr(prev), alarm_state_repr(alarm_ui_state));
+    mce_log(LL_DEBUG, "alarm: %s -> %s", alarm_state_repr(prev), alarm_state_repr(alarm_ui_state));
 
-	switch( alarm_ui_state ) {
-	case MCE_ALARM_UI_RINGING_INT32:
-	case MCE_ALARM_UI_VISIBLE_INT32:
-		datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_ALARM_RINGING);
-		break;
+    switch( alarm_ui_state ) {
+    case MCE_ALARM_UI_RINGING_INT32:
+    case MCE_ALARM_UI_VISIBLE_INT32:
+        datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_ALARM_RINGING);
+        break;
 
-	default:
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_ALARM_RINGING);
-		break;
-	}
+    default:
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_ALARM_RINGING);
+        break;
+    }
 
 EXIT:
-	return;
+    return;
 }
 
 /** Handle call_state_pipe notifications
@@ -1128,37 +1127,37 @@ EXIT:
  */
 static void led_datapipe_call_state_trigger(gconstpointer data)
 {
-	call_state_t prev = call_state;
-	call_state = GPOINTER_TO_INT(data);
+    call_state_t prev = call_state;
+    call_state = GPOINTER_TO_INT(data);
 
-	if( call_state == prev )
-		goto EXIT;
+    if( call_state == prev )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "call: %s -> %s", call_state_repr(prev), call_state_repr(call_state));
+    mce_log(LL_DEBUG, "call: %s -> %s", call_state_repr(prev), call_state_repr(call_state));
 
-	if( call_state == CALL_STATE_RINGING ) {
-		datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_CALL_RINGING);
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_CONNECTED);
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_ENDED);
-	}
-	else if( call_state == CALL_STATE_ACTIVE ) {
-		datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_CALL_CONNECTED);
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_RINGING);
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_ENDED);
-	}
-	else if( call_state == CALL_STATE_NONE && prev != CALL_STATE_INVALID ) {
-		datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_CALL_ENDED);
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_RINGING);
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_CONNECTED);
-	}
-	else {
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_RINGING);
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_CONNECTED);
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_ENDED);
-	}
+    if( call_state == CALL_STATE_RINGING ) {
+        datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_CALL_RINGING);
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_CONNECTED);
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_ENDED);
+    }
+    else if( call_state == CALL_STATE_ACTIVE ) {
+        datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_CALL_CONNECTED);
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_RINGING);
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_ENDED);
+    }
+    else if( call_state == CALL_STATE_NONE && prev != CALL_STATE_INVALID ) {
+        datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_CALL_ENDED);
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_RINGING);
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_CONNECTED);
+    }
+    else {
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_RINGING);
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_CONNECTED);
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_CALL_ENDED);
+    }
 
 EXIT:
-	return;
+    return;
 }
 
 /**
@@ -1168,19 +1167,19 @@ EXIT:
  */
 static void led_datapipe_packagekit_locked_trigger(gconstpointer data)
 {
-	bool prev = packagekit_locked;
-	packagekit_locked = GPOINTER_TO_INT(data);
+    bool prev = packagekit_locked;
+    packagekit_locked = GPOINTER_TO_INT(data);
 
-	if( packagekit_locked == prev )
-		goto EXIT;
+    if( packagekit_locked == prev )
+        goto EXIT;
 
-	/* Log by default as it might help analyzing upgrade problems */
-	mce_log(LL_DEBUG, "packagekit_locked: %s -> %s", bool_repr(prev), bool_repr(packagekit_locked));
+    /* Log by default as it might help analyzing upgrade problems */
+    mce_log(LL_DEBUG, "packagekit_locked: %s -> %s", bool_repr(prev), bool_repr(packagekit_locked));
 
-	led_os_update_rethink();
+    led_os_update_rethink();
 
 EXIT:
-	return;
+    return;
 }
 
 /** Change notifications for osupdate_running
@@ -1189,18 +1188,18 @@ EXIT:
  */
 static void led_datapipe_osupdate_running_trigger(gconstpointer data)
 {
-	bool prev = osupdate_running;
-	osupdate_running = GPOINTER_TO_INT(data);
+    bool prev = osupdate_running;
+    osupdate_running = GPOINTER_TO_INT(data);
 
-	if( osupdate_running == prev )
-		goto EXIT;
+    if( osupdate_running == prev )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "osupdate_running: %s -> %s", bool_repr(prev), bool_repr(osupdate_running));
+    mce_log(LL_DEBUG, "osupdate_running: %s -> %s", bool_repr(prev), bool_repr(osupdate_running));
 
-	led_os_update_rethink();
+    led_os_update_rethink();
 
 EXIT:
-	return;
+    return;
 }
 
 /** Change notifications for master_radio_enabled
@@ -1209,94 +1208,94 @@ EXIT:
  */
 static void led_datapipe_master_radio_enabled_trigger(gconstpointer data)
 {
-	bool prev = master_radio_enabled;
-	master_radio_enabled = GPOINTER_TO_INT(data);
+    bool prev = master_radio_enabled;
+    master_radio_enabled = GPOINTER_TO_INT(data);
 
-	if( master_radio_enabled == prev )
-		goto EXIT;
+    if( master_radio_enabled == prev )
+        goto EXIT;
 
-	mce_log(LL_DEBUG, "master_radio_enabled: %s -> %s", bool_repr(prev), bool_repr(master_radio_enabled));
+    mce_log(LL_DEBUG, "master_radio_enabled: %s -> %s", bool_repr(prev), bool_repr(master_radio_enabled));
 
-	if( master_radio_enabled )
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_FLIGHT_MODE_ENABLED);
-	else
-		datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_FLIGHT_MODE_ENABLED);
+    if( master_radio_enabled )
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_FLIGHT_MODE_ENABLED);
+    else
+        datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_FLIGHT_MODE_ENABLED);
 
 EXIT:
-	return;
+    return;
 }
 
 /** Array of datapipe handlers */
 static datapipe_handler_t mce_led_datapipe_handlers[] =
 {
-	// output triggers
-	{
-		.datapipe  = &user_activity_event_pipe,
-		.output_cb = led_datapipe_user_activity_event_trigger,
-	},
-	{
-		.datapipe  = &system_state_pipe,
-		.output_cb = led_datapipe_system_state_trigger,
-	},
-	{
-		.datapipe  = &display_state_curr_pipe,
-		.output_cb = led_datapipe_display_state_curr_trigger,
-	},
-	{
-		.datapipe  = &led_brightness_pipe,
-		.output_cb = led_datapipe_led_brightness_trigger,
-	},
-	{
-		.datapipe  = &led_pattern_activate_pipe,
-		.output_cb = led_datapipe_led_pattern_activate_trigger,
-	},
-	{
-		.datapipe  = &led_pattern_deactivate_pipe,
-		.output_cb = led_datapipe_led_pattern_deactivate_trigger,
-	},
-	{
-		.datapipe  = &charger_state_pipe,
-		.output_cb = led_datapipe_charger_state_trigger,
-	},
-	{
-		.datapipe  = &battery_level_pipe,
-		.output_cb = led_datapipe_battery_level_trigger,
-	},
-	{
-		.datapipe  = &alarm_ui_state_pipe,
-		.output_cb = led_datapipe_alarm_ui_state_trigger,
-	},
-	{
-		.datapipe  = &call_state_pipe,
-		.output_cb = led_datapipe_call_state_trigger,
-	},
-	{
-		.datapipe  = &packagekit_locked_pipe,
-		.output_cb = led_datapipe_packagekit_locked_trigger,
-	},
-	{
-		.datapipe  = &osupdate_running_pipe,
-		.output_cb = led_datapipe_osupdate_running_trigger,
-	},
-	{
-		.datapipe  = &master_radio_enabled_pipe,
-		.output_cb = led_datapipe_master_radio_enabled_trigger,
-	},
-	{
-		.datapipe  = &devicelock_state_pipe,
-		.output_cb = led_datapipe_devicelock_state_trigger,
-	},
+    // output triggers
+    {
+        .datapipe  = &user_activity_event_pipe,
+        .output_cb = led_datapipe_user_activity_event_trigger,
+    },
+    {
+        .datapipe  = &system_state_pipe,
+        .output_cb = led_datapipe_system_state_trigger,
+    },
+    {
+        .datapipe  = &display_state_curr_pipe,
+        .output_cb = led_datapipe_display_state_curr_trigger,
+    },
+    {
+        .datapipe  = &led_brightness_pipe,
+        .output_cb = led_datapipe_led_brightness_trigger,
+    },
+    {
+        .datapipe  = &led_pattern_activate_pipe,
+        .output_cb = led_datapipe_led_pattern_activate_trigger,
+    },
+    {
+        .datapipe  = &led_pattern_deactivate_pipe,
+        .output_cb = led_datapipe_led_pattern_deactivate_trigger,
+    },
+    {
+        .datapipe  = &charger_state_pipe,
+        .output_cb = led_datapipe_charger_state_trigger,
+    },
+    {
+        .datapipe  = &battery_level_pipe,
+        .output_cb = led_datapipe_battery_level_trigger,
+    },
+    {
+        .datapipe  = &alarm_ui_state_pipe,
+        .output_cb = led_datapipe_alarm_ui_state_trigger,
+    },
+    {
+        .datapipe  = &call_state_pipe,
+        .output_cb = led_datapipe_call_state_trigger,
+    },
+    {
+        .datapipe  = &packagekit_locked_pipe,
+        .output_cb = led_datapipe_packagekit_locked_trigger,
+    },
+    {
+        .datapipe  = &osupdate_running_pipe,
+        .output_cb = led_datapipe_osupdate_running_trigger,
+    },
+    {
+        .datapipe  = &master_radio_enabled_pipe,
+        .output_cb = led_datapipe_master_radio_enabled_trigger,
+    },
+    {
+        .datapipe  = &devicelock_state_pipe,
+        .output_cb = led_datapipe_devicelock_state_trigger,
+    },
 
-	// sentinel
-	{
-		.datapipe = 0,
-	}
+    // sentinel
+    {
+        .datapipe = 0,
+    }
 };
 
 static datapipe_bindings_t mce_led_datapipe_bindings =
 {
-	.module   = "led",
-	.handlers = mce_led_datapipe_handlers,
+    .module   = "led",
+    .handlers = mce_led_datapipe_handlers,
 };
 
 /** Append triggers/filters to datapipes
@@ -1304,7 +1303,7 @@ static datapipe_bindings_t mce_led_datapipe_bindings =
 static void
 led_datapipe_init(void)
 {
-	mce_datapipe_init_bindings(&mce_led_datapipe_bindings);
+    mce_datapipe_init_bindings(&mce_led_datapipe_bindings);
 }
 
 /** Remove triggers/filters from datapipes
@@ -1312,7 +1311,7 @@ led_datapipe_init(void)
 static void
 led_datapipe_quit(void)
 {
-	mce_datapipe_quit_bindings(&mce_led_datapipe_bindings);
+    mce_datapipe_quit_bindings(&mce_led_datapipe_bindings);
 }
 
 /* ========================================================================= *
@@ -1327,38 +1326,38 @@ led_datapipe_quit(void)
  */
 static gboolean led_dbus_activate_pattern_cb(DBusMessage *const msg)
 {
-	dbus_bool_t no_reply = dbus_message_get_no_reply(msg);
-	const gchar *pattern = NULL;
-	gboolean status = FALSE;
-	DBusError error = DBUS_ERROR_INIT;
+    dbus_bool_t no_reply = dbus_message_get_no_reply(msg);
+    const gchar *pattern = NULL;
+    gboolean status = FALSE;
+    DBusError error = DBUS_ERROR_INIT;
 
-	if (dbus_message_get_args(msg, &error,
-				  DBUS_TYPE_STRING, &pattern,
-				  DBUS_TYPE_INVALID) == FALSE) {
-		// XXX: should we return an error instead?
-		mce_log(LL_CRIT,
-			"Failed to get argument from %s.%s: %s",
-			MCE_REQUEST_IF, MCE_ACTIVATE_LED_PATTERN,
-			error.message);
-		goto EXIT;
-	}
+    if (dbus_message_get_args(msg, &error,
+                              DBUS_TYPE_STRING, &pattern,
+                              DBUS_TYPE_INVALID) == FALSE) {
+        // XXX: should we return an error instead?
+        mce_log(LL_CRIT,
+                "Failed to get argument from %s.%s: %s",
+                MCE_REQUEST_IF, MCE_ACTIVATE_LED_PATTERN,
+                error.message);
+        goto EXIT;
+    }
 
-	mce_log(LL_DEVEL, "activate LED pattern %s request from %s",
-		pattern, mce_dbus_get_message_sender_ident(msg));
+    mce_log(LL_DEVEL, "activate LED pattern %s request from %s",
+            pattern, mce_dbus_get_message_sender_ident(msg));
 
-	led_activate_pattern(pattern);
+    led_activate_pattern(pattern);
 
-	if (no_reply == FALSE) {
-		DBusMessage *reply = dbus_new_method_reply(msg);
+    if (no_reply == FALSE) {
+        DBusMessage *reply = dbus_new_method_reply(msg);
 
-		status = dbus_send_message(reply);
-	} else {
-		status = TRUE;
-	}
+        status = dbus_send_message(reply);
+    } else {
+        status = TRUE;
+    }
 
 EXIT:
-	dbus_error_free(&error);
-	return status;
+    dbus_error_free(&error);
+    return status;
 }
 
 /**
@@ -1369,38 +1368,38 @@ EXIT:
  */
 static gboolean led_dbus_deactivate_pattern_cb(DBusMessage *const msg)
 {
-	dbus_bool_t no_reply = dbus_message_get_no_reply(msg);
-	const gchar *pattern = NULL;
-	gboolean status = FALSE;
-	DBusError error = DBUS_ERROR_INIT;
+    dbus_bool_t no_reply = dbus_message_get_no_reply(msg);
+    const gchar *pattern = NULL;
+    gboolean status = FALSE;
+    DBusError error = DBUS_ERROR_INIT;
 
-	if (dbus_message_get_args(msg, &error,
-				  DBUS_TYPE_STRING, &pattern,
-				  DBUS_TYPE_INVALID) == FALSE) {
-		// XXX: should we return an error instead?
-		mce_log(LL_CRIT,
-			"Failed to get argument from %s.%s: %s",
-			MCE_REQUEST_IF, MCE_DEACTIVATE_LED_PATTERN,
-			error.message);
-		goto EXIT;
-	}
+    if (dbus_message_get_args(msg, &error,
+                              DBUS_TYPE_STRING, &pattern,
+                              DBUS_TYPE_INVALID) == FALSE) {
+        // XXX: should we return an error instead?
+        mce_log(LL_CRIT,
+                "Failed to get argument from %s.%s: %s",
+                MCE_REQUEST_IF, MCE_DEACTIVATE_LED_PATTERN,
+                error.message);
+        goto EXIT;
+    }
 
-	mce_log(LL_DEVEL, "de-activate LED pattern %s request from %s",
-		pattern, mce_dbus_get_message_sender_ident(msg));
+    mce_log(LL_DEVEL, "de-activate LED pattern %s request from %s",
+            pattern, mce_dbus_get_message_sender_ident(msg));
 
-	led_deactivate_pattern(pattern);
+    led_deactivate_pattern(pattern);
 
-	if (no_reply == FALSE) {
-		DBusMessage *reply = dbus_new_method_reply(msg);
+    if (no_reply == FALSE) {
+        DBusMessage *reply = dbus_new_method_reply(msg);
 
-		status = dbus_send_message(reply);
-	} else {
-		status = TRUE;
-	}
+        status = dbus_send_message(reply);
+    } else {
+        status = TRUE;
+    }
 
 EXIT:
-	dbus_error_free(&error);
-	return status;
+    dbus_error_free(&error);
+    return status;
 }
 
 /**
@@ -1411,23 +1410,23 @@ EXIT:
  */
 static gboolean led_dbus_enable_led_cb(DBusMessage *const msg)
 {
-	dbus_bool_t no_reply = dbus_message_get_no_reply(msg);
-	gboolean status = FALSE;
+    dbus_bool_t no_reply = dbus_message_get_no_reply(msg);
+    gboolean status = FALSE;
 
-	mce_log(LL_DEVEL, "Received LED enable request from %s",
-		mce_dbus_get_message_sender_ident(msg));
+    mce_log(LL_DEVEL, "Received LED enable request from %s",
+            mce_dbus_get_message_sender_ident(msg));
 
-	led_set_enabled(true);
+    led_set_enabled(true);
 
-	if (no_reply == FALSE) {
-		DBusMessage *reply = dbus_new_method_reply(msg);
+    if (no_reply == FALSE) {
+        DBusMessage *reply = dbus_new_method_reply(msg);
 
-		status = dbus_send_message(reply);
-	} else {
-		status = TRUE;
-	}
+        status = dbus_send_message(reply);
+    } else {
+        status = TRUE;
+    }
 
-	return status;
+    return status;
 }
 
 /**
@@ -1438,23 +1437,23 @@ static gboolean led_dbus_enable_led_cb(DBusMessage *const msg)
  */
 static gboolean led_dbus_disable_led_cb(DBusMessage *const msg)
 {
-	dbus_bool_t no_reply = dbus_message_get_no_reply(msg);
-	gboolean status = FALSE;
+    dbus_bool_t no_reply = dbus_message_get_no_reply(msg);
+    gboolean status = FALSE;
 
-	mce_log(LL_DEVEL, "Received LED disable request from %s",
-		mce_dbus_get_message_sender_ident(msg));
+    mce_log(LL_DEVEL, "Received LED disable request from %s",
+            mce_dbus_get_message_sender_ident(msg));
 
-	led_set_enabled(false);
+    led_set_enabled(false);
 
-	if (no_reply == FALSE) {
-		DBusMessage *reply = dbus_new_method_reply(msg);
+    if (no_reply == FALSE) {
+        DBusMessage *reply = dbus_new_method_reply(msg);
 
-		status = dbus_send_message(reply);
-	} else {
-		status = TRUE;
-	}
+        status = dbus_send_message(reply);
+    } else {
+        status = TRUE;
+    }
 
-	return status;
+    return status;
 }
 
 /** D-Bus callback for handling device lock code check result signals
@@ -1466,114 +1465,114 @@ static gboolean led_dbus_disable_led_cb(DBusMessage *const msg)
  */
 static gboolean led_dbus_devicelock_auth_checked_cb(DBusMessage *const msg)
 {
-	DBusError    err = DBUS_ERROR_INIT;
-	dbus_bool_t  val = false;
+    DBusError    err = DBUS_ERROR_INIT;
+    dbus_bool_t  val = false;
 
-	if( !msg )
-		goto EXIT;
+    if( !msg )
+        goto EXIT;
 
-	if( !dbus_message_get_args(msg, &err, DBUS_TYPE_BOOLEAN, &val, DBUS_TYPE_INVALID) ) {
-		mce_log(LL_ERR, "Failed to parse %s.%s signal: %s: %s", dbus_message_get_interface(msg),
-			dbus_message_get_member(msg), err.name, err.message);
-		goto EXIT;
-	}
+    if( !dbus_message_get_args(msg, &err, DBUS_TYPE_BOOLEAN, &val, DBUS_TYPE_INVALID) ) {
+        mce_log(LL_ERR, "Failed to parse %s.%s signal: %s: %s", dbus_message_get_interface(msg),
+                dbus_message_get_member(msg), err.name, err.message);
+        goto EXIT;
+    }
 
-	mce_log(LL_DEBUG, "received signal: %s.%s(%s)", dbus_message_get_interface(msg),
-		dbus_message_get_member(msg), bool_repr(val));
+    mce_log(LL_DEBUG, "received signal: %s.%s(%s)", dbus_message_get_interface(msg),
+            dbus_message_get_member(msg), bool_repr(val));
 
-	/* Note that these D-Bus signals are events rather than state transitions.
-	 * Meaning that e.g. in case of lock code failure followed by successful
-	 * fingerprint unlock, we will not see lock code success event -> a led
-	 * activated on authenticationChecked(false) must be deactivated on unlock.
-	 */
-	if( val )
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_UNLOCK_FAILED);
-	else
-		datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_UNLOCK_FAILED);
+    /* Note that these D-Bus signals are events rather than state transitions.
+     * Meaning that e.g. in case of lock code failure followed by successful
+     * fingerprint unlock, we will not see lock code success event -> a led
+     * activated on authenticationChecked(false) must be deactivated on unlock.
+     */
+    if( val )
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_UNLOCK_FAILED);
+    else
+        datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_UNLOCK_FAILED);
 
 EXIT:
-	dbus_error_free(&err);
+    dbus_error_free(&err);
 
-	return TRUE;
+    return TRUE;
 }
 
 /** Array of dbus message handlers */
 static mce_dbus_handler_t led_dbus_handlers[] =
 {
-	/* signals - outbound (for Introspect purposes only) */
-	{
-		.interface = MCE_SIGNAL_IF,
-		.name      = MCE_LED_PATTERN_ACTIVATED_SIG,
-		.type      = DBUS_MESSAGE_TYPE_SIGNAL,
-		.args      =
-			"    <arg name=\"pattern_name\" type=\"s\"/>\n"
-	},
-	{
-		.interface = MCE_SIGNAL_IF,
-		.name      = MCE_LED_PATTERN_DEACTIVATED_SIG,
-		.type      = DBUS_MESSAGE_TYPE_SIGNAL,
-		.args      =
-			"    <arg name=\"pattern_name\" type=\"s\"/>\n"
-	},
-	/* signals - inbound */
-	{
-		.interface = "org.nemomobile.lipstick.devicelock",
-		.name      = "authenticationChecked",
-		.rules     = "path='/devicelock'",
-		.type      = DBUS_MESSAGE_TYPE_SIGNAL,
-		.callback  = led_dbus_devicelock_auth_checked_cb,
-	},
-	/* method calls */
-	{
-		.interface = MCE_REQUEST_IF,
-		.name      = MCE_ACTIVATE_LED_PATTERN,
-		.type      = DBUS_MESSAGE_TYPE_METHOD_CALL,
-		.callback  = led_dbus_activate_pattern_cb,
-		.args      =
-			"    <arg direction=\"in\" name=\"pattern_name\" type=\"s\"/>\n"
-	},
-	{
-		.interface = MCE_REQUEST_IF,
-		.name      = MCE_DEACTIVATE_LED_PATTERN,
-		.type      = DBUS_MESSAGE_TYPE_METHOD_CALL,
-		.callback  = led_dbus_deactivate_pattern_cb,
-		.args      =
-			"    <arg direction=\"in\" name=\"pattern_name\" type=\"s\"/>\n"
-	},
-	{
-		.interface = MCE_REQUEST_IF,
-		.name      = MCE_ENABLE_LED,
-		.type      = DBUS_MESSAGE_TYPE_METHOD_CALL,
-		.callback  = led_dbus_enable_led_cb,
-		.args      =
-			""
-	},
-	{
-		.interface = MCE_REQUEST_IF,
-		.name      = MCE_DISABLE_LED,
-		.type      = DBUS_MESSAGE_TYPE_METHOD_CALL,
-		.callback  = led_dbus_disable_led_cb,
-		.args      =
-			""
-	},
-	/* sentinel */
-	{
-		.interface = 0
-	}
+    /* signals - outbound (for Introspect purposes only) */
+    {
+        .interface = MCE_SIGNAL_IF,
+        .name      = MCE_LED_PATTERN_ACTIVATED_SIG,
+        .type      = DBUS_MESSAGE_TYPE_SIGNAL,
+        .args      =
+        "    <arg name=\"pattern_name\" type=\"s\"/>\n"
+    },
+    {
+        .interface = MCE_SIGNAL_IF,
+        .name      = MCE_LED_PATTERN_DEACTIVATED_SIG,
+        .type      = DBUS_MESSAGE_TYPE_SIGNAL,
+        .args      =
+        "    <arg name=\"pattern_name\" type=\"s\"/>\n"
+    },
+    /* signals - inbound */
+    {
+        .interface = "org.nemomobile.lipstick.devicelock",
+        .name      = "authenticationChecked",
+        .rules     = "path='/devicelock'",
+        .type      = DBUS_MESSAGE_TYPE_SIGNAL,
+        .callback  = led_dbus_devicelock_auth_checked_cb,
+    },
+    /* method calls */
+    {
+        .interface = MCE_REQUEST_IF,
+        .name      = MCE_ACTIVATE_LED_PATTERN,
+        .type      = DBUS_MESSAGE_TYPE_METHOD_CALL,
+        .callback  = led_dbus_activate_pattern_cb,
+        .args      =
+        "    <arg direction=\"in\" name=\"pattern_name\" type=\"s\"/>\n"
+    },
+    {
+        .interface = MCE_REQUEST_IF,
+        .name      = MCE_DEACTIVATE_LED_PATTERN,
+        .type      = DBUS_MESSAGE_TYPE_METHOD_CALL,
+        .callback  = led_dbus_deactivate_pattern_cb,
+        .args      =
+        "    <arg direction=\"in\" name=\"pattern_name\" type=\"s\"/>\n"
+    },
+    {
+        .interface = MCE_REQUEST_IF,
+        .name      = MCE_ENABLE_LED,
+        .type      = DBUS_MESSAGE_TYPE_METHOD_CALL,
+        .callback  = led_dbus_enable_led_cb,
+        .args      =
+        ""
+    },
+    {
+        .interface = MCE_REQUEST_IF,
+        .name      = MCE_DISABLE_LED,
+        .type      = DBUS_MESSAGE_TYPE_METHOD_CALL,
+        .callback  = led_dbus_disable_led_cb,
+        .args      =
+        ""
+    },
+    /* sentinel */
+    {
+        .interface = 0
+    }
 };
 
 /** Add dbus handlers
  */
 static void led_dbus_init(void)
 {
-	mce_dbus_handler_register_array(led_dbus_handlers);
+    mce_dbus_handler_register_array(led_dbus_handlers);
 }
 
 /** Remove dbus handlers
  */
 static void led_dbus_quit(void)
 {
-	mce_dbus_handler_unregister_array(led_dbus_handlers);
+    mce_dbus_handler_unregister_array(led_dbus_handlers);
 }
 
 /* ========================================================================= *
@@ -1589,34 +1588,34 @@ static void led_dbus_quit(void)
  * @param data Unused
  */
 static void led_setting_enabled_cb(GConfClient *const gcc, const guint id,
-			   GConfEntry *const entry, gpointer const data)
+                                   GConfEntry *const entry, gpointer const data)
 {
-	const GConfValue *gcv = gconf_entry_get_value(entry);
-	pattern_struct *psp = NULL;
-	GList *glp = NULL;
+    const GConfValue *gcv = gconf_entry_get_value(entry);
+    pattern_struct *psp = NULL;
+    GList *glp = NULL;
 
-	(void)gcc;
-	(void)data;
+    (void)gcc;
+    (void)data;
 
-	/* Key is unset */
-	if (gcv == NULL) {
-		mce_log(LL_DEBUG,
-			"GConf Key `%s' has been unset",
-			gconf_entry_get_key(entry));
-		goto EXIT;
-	}
+    /* Key is unset */
+    if (gcv == NULL) {
+        mce_log(LL_DEBUG,
+                "GConf Key `%s' has been unset",
+                gconf_entry_get_key(entry));
+        goto EXIT;
+    }
 
-	if ((glp = g_queue_find_custom(pattern_stack,
-				       &id, led_pattern_find_by_setting_id_cb)) != NULL) {
-		psp = (pattern_struct *)glp->data;
-		psp->enabled = gconf_value_get_bool(gcv);
-		led_update_active_pattern();
-	} else {
-		mce_log(LL_WARN, "Spurious GConf value received; confused!");
-	}
+    if ((glp = g_queue_find_custom(pattern_stack,
+                                   &id, led_pattern_find_by_setting_id_cb)) != NULL) {
+        psp = (pattern_struct *)glp->data;
+        psp->enabled = gconf_value_get_bool(gcv);
+        led_update_active_pattern();
+    } else {
+        mce_log(LL_WARN, "Spurious GConf value received; confused!");
+    }
 
 EXIT:
-	return;
+    return;
 }
 
 /**
@@ -1625,27 +1624,27 @@ EXIT:
 static gboolean led_setting_track_enabled(const gchar *const patternname,
                                           guint *setting_id)
 {
-	gboolean retval = MCE_DEFAULT_LED_PATTERN_ENABLED;
-	gchar *path = gconf_concat_dir_and_key(MCE_SETTING_LED_PATH,
-                                               patternname);
+    gboolean retval = MCE_DEFAULT_LED_PATTERN_ENABLED;
+    gchar *path = gconf_concat_dir_and_key(MCE_SETTING_LED_PATH,
+                                           patternname);
 
-	/* Since custom led patterns do not have persistent toggles
-	 * in configuration, avoid complaining about missing keys
-	 * on default verbosity level. */
-	if( !mce_setting_has_key(path) ) {
-		mce_log(LL_INFO, "missing led config entry: %s", path);
-		goto EXIT;
-	}
+    /* Since custom led patterns do not have persistent toggles
+     * in configuration, avoid complaining about missing keys
+     * on default verbosity level. */
+    if( !mce_setting_has_key(path) ) {
+        mce_log(LL_INFO, "missing led config entry: %s", path);
+        goto EXIT;
+    }
 
-	/* Since we've set a default, error handling is unnecessary */
-	mce_setting_notifier_add(MCE_SETTING_LED_PATH, path,
-				 led_setting_enabled_cb, setting_id);
-	mce_setting_get_bool(path, &retval);
+    /* Since we've set a default, error handling is unnecessary */
+    mce_setting_notifier_add(MCE_SETTING_LED_PATH, path,
+                             led_setting_enabled_cb, setting_id);
+    mce_setting_get_bool(path, &retval);
 
 EXIT:
-	g_free(path);
+    g_free(path);
 
-	return retval;
+    return retval;
 }
 
 /* ========================================================================= *
@@ -1658,14 +1657,14 @@ EXIT:
  */
 static void led_type6_lock_in_cb(void *data, void *aptr)
 {
-	(void)aptr;
+    (void)aptr;
 
-	pattern_struct *psp = data;
+    pattern_struct *psp = data;
 
-	if( psp->undecided && psp->active && psp->policy == 6 ) {
-		mce_log(LL_DEBUG, "LED pattern %s: locked in", psp->name);
-	}
-	psp->undecided = FALSE;
+    if( psp->undecided && psp->active && psp->policy == 6 ) {
+        mce_log(LL_DEBUG, "LED pattern %s: locked in", psp->name);
+    }
+    psp->undecided = FALSE;
 }
 
 /** Revert undecided policy=6 led patterns
@@ -1674,16 +1673,16 @@ static void led_type6_lock_in_cb(void *data, void *aptr)
  */
 static void led_type6_revert_cb(void *data, void *aptr)
 {
-	(void)aptr;
+    (void)aptr;
 
-	pattern_struct *psp = data;
+    pattern_struct *psp = data;
 
-	if( psp->undecided && psp->active && psp->policy == 6 ) {
-		led_pattern_set_active(psp, FALSE);
-		led_combination_rules_update_dependents(psp->name);
-		mce_log(LL_DEBUG, "LED pattern %s: reverted", psp->name);
-	}
-	psp->undecided = FALSE;
+    if( psp->undecided && psp->active && psp->policy == 6 ) {
+        led_pattern_set_active(psp, FALSE);
+        led_combination_rules_update_dependents(psp->name);
+        mce_log(LL_DEBUG, "LED pattern %s: reverted", psp->name);
+    }
+    psp->undecided = FALSE;
 
 }
 
@@ -1693,23 +1692,23 @@ static void led_type6_revert_cb(void *data, void *aptr)
  */
 static void led_type6_deactivate_cb(void *data, void *aptr)
 {
-	(void)aptr;
+    (void)aptr;
 
-	pattern_struct *psp = data;
+    pattern_struct *psp = data;
 
-	if( psp->active && psp->policy == 6 ) {
-		led_pattern_set_active(psp, FALSE);
-		led_combination_rules_update_dependents(psp->name);
-		mce_log(LL_DEBUG, "LED pattern %s: deactivated", psp->name);
-	}
-	psp->undecided = FALSE;
+    if( psp->active && psp->policy == 6 ) {
+        led_pattern_set_active(psp, FALSE);
+        led_combination_rules_update_dependents(psp->name);
+        mce_log(LL_DEBUG, "LED pattern %s: deactivated", psp->name);
+    }
+    psp->undecided = FALSE;
 }
 
 /** Apply callback on all led patterns
  */
 static void led_type6_operation(GFunc operation_cb)
 {
-	g_queue_foreach(pattern_stack, operation_cb, 0);
+    g_queue_foreach(pattern_stack, operation_cb, 0);
 }
 
 /* ========================================================================= *
@@ -1718,20 +1717,20 @@ static void led_type6_operation(GFunc operation_cb)
 
 static void led_os_update_rethink(void)
 {
-	static bool prev = false;
+    static bool prev = false;
 
-	bool activate = packagekit_locked || osupdate_running;
+    bool activate = packagekit_locked || osupdate_running;
 
-	if( prev == activate )
-		goto EXIT;
+    if( prev == activate )
+        goto EXIT;
 
-	if( (prev = activate) )
-		datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_SOFTWARE_UPDATE_IN_PROGRESS);
-	else
-		datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_SOFTWARE_UPDATE_IN_PROGRESS);
+    if( (prev = activate) )
+        datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_SOFTWARE_UPDATE_IN_PROGRESS);
+    else
+        datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_SOFTWARE_UPDATE_IN_PROGRESS);
 
 EXIT:
-	return;
+    return;
 }
 
 /* ========================================================================= *
@@ -1744,73 +1743,71 @@ static bool allow_sw_breathing_active = false;
 /** Target for delayed sw breathing enable/disable */
 static bool allow_sw_breathing_target = false;
 
-
 /** Idle callback id for delayed sw breathing enable/disable */
 static guint allow_sw_breathing_id = 0;
-
 
 /** Gconf notification callback function
  */
 static void led_sw_breathing_setting_cb(GConfClient *const gcc, const guint id,
-					GConfEntry *const entry, gpointer const data)
+                                        GConfEntry *const entry, gpointer const data)
 {
-	(void)gcc;
-	(void)data;
-	(void)id;
+    (void)gcc;
+    (void)data;
+    (void)id;
 
-	const GConfValue *gcv = gconf_entry_get_value(entry);
+    const GConfValue *gcv = gconf_entry_get_value(entry);
 
-	if( !gcv ) {
-		mce_log(LL_DEBUG, "GConf Key `%s' has been unset",
-			gconf_entry_get_key(entry));
-		goto EXIT;
-	}
+    if( !gcv ) {
+        mce_log(LL_DEBUG, "GConf Key `%s' has been unset",
+                gconf_entry_get_key(entry));
+        goto EXIT;
+    }
 
-	if( id == sw_breathing_enabled_setting_id ) {
-		sw_breathing_enabled = gconf_value_get_bool(gcv) ? 1 : 0;
-		led_sw_breathing_rethink();
-	}
-	else if( id == sw_breathing_battery_limit_setting_id ) {
-		sw_breathing_battery_limit = gconf_value_get_int(gcv);
-		led_sw_breathing_rethink();
-	}
-	else {
-		mce_log(LL_WARN, "Spurious GConf value received; confused!");
-	}
+    if( id == sw_breathing_enabled_setting_id ) {
+        sw_breathing_enabled = gconf_value_get_bool(gcv) ? 1 : 0;
+        led_sw_breathing_rethink();
+    }
+    else if( id == sw_breathing_battery_limit_setting_id ) {
+        sw_breathing_battery_limit = gconf_value_get_int(gcv);
+        led_sw_breathing_rethink();
+    }
+    else {
+        mce_log(LL_WARN, "Spurious GConf value received; confused!");
+    }
 
 EXIT:
-	return;
+    return;
 }
 
 /** Re-evaluate sw breathing enable state
  */
 static void led_sw_breathing_rethink(void)
 {
-	bool breathing = false;
+    bool breathing = false;
 
-	/* No active pattern -> no eligible patterns either */
-	if( !active_pattern )
-		goto EXIT;
+    /* No active pattern -> no eligible patterns either */
+    if( !active_pattern )
+        goto EXIT;
 
-	/* If active pattern is breathing, no further inspection is needed */
-	if( (breathing = led_pattern_needs_breathing(active_pattern)) )
-		goto EXIT;
+    /* If active pattern is breathing, no further inspection is needed */
+    if( (breathing = led_pattern_needs_breathing(active_pattern)) )
+        goto EXIT;
 
-	/* Eligibility matters only in multi-led devices */
-	if( !mce_hybris_indicator_has_multiple_leds() )
-		goto EXIT;
+    /* Eligibility matters only in multi-led devices */
+    if( !mce_hybris_indicator_has_multiple_leds() )
+        goto EXIT;
 
-	/* Check if at least one eligible pattern needs breathing */
-	for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
-		pattern_struct *pattern = iter->data;
-		if( !pattern->eligible )
-			continue;
-		if( (breathing = led_pattern_needs_breathing(pattern)) )
-			goto EXIT;
-	}
+    /* Check if at least one eligible pattern needs breathing */
+    for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
+        pattern_struct *pattern = iter->data;
+        if( !pattern->eligible )
+            continue;
+        if( (breathing = led_pattern_needs_breathing(pattern)) )
+            goto EXIT;
+    }
 
 EXIT:
-	led_sw_breathing_allow_later(breathing);
+    led_sw_breathing_allow_later(breathing);
 }
 
 /** Idle callback for enabling / disabling sw led breathing
@@ -1821,10 +1818,10 @@ EXIT:
  */
 static gboolean led_sw_breathing_allow_cb(gpointer aptr)
 {
-	(void)aptr;
-	allow_sw_breathing_id = 0;
-	led_sw_breathing_allow_now(allow_sw_breathing_target);
-	return G_SOURCE_REMOVE;
+    (void)aptr;
+    allow_sw_breathing_id = 0;
+    led_sw_breathing_allow_now(allow_sw_breathing_target);
+    return G_SOURCE_REMOVE;
 }
 
 /** Enable/disable led breathing via software - possibly after delay
@@ -1840,27 +1837,27 @@ static gboolean led_sw_breathing_allow_cb(gpointer aptr)
  */
 static void led_sw_breathing_allow_later(bool enable)
 {
-	/* If led backend does not support breathing make sure we do
-	 * not grab a useless wakelock and block suspend unnecessarily */
-	if( !mce_hybris_indicator_can_breathe() )
-		enable = false;
+    /* If led backend does not support breathing make sure we do
+     * not grab a useless wakelock and block suspend unnecessarily */
+    if( !mce_hybris_indicator_can_breathe() )
+        enable = false;
 
-	if( allow_sw_breathing_target == enable )
-		goto EXIT;
+    if( allow_sw_breathing_target == enable )
+        goto EXIT;
 
-	allow_sw_breathing_target = enable;
+    allow_sw_breathing_target = enable;
 
 #ifdef ENABLE_HYBRIS
-	if( led_backend_type() == LED_TYPE_HYBRIS ) {
-		if( allow_sw_breathing_target )
-			led_sw_breathing_allow_now(true);
-		else if( !allow_sw_breathing_id )
-			allow_sw_breathing_id = g_idle_add(led_sw_breathing_allow_cb, NULL);
-	}
+    if( led_backend_type() == LED_TYPE_HYBRIS ) {
+        if( allow_sw_breathing_target )
+            led_sw_breathing_allow_now(true);
+        else if( !allow_sw_breathing_id )
+            allow_sw_breathing_id = g_idle_add(led_sw_breathing_allow_cb, NULL);
+    }
 #endif
 
 EXIT:
-	return;
+    return;
 }
 
 /** Enable/disable led breathing via software without delay
@@ -1872,63 +1869,62 @@ EXIT:
 
 static void led_sw_breathing_allow_now(bool enable)
 {
-	static const char name[] = "mce_led_breathing";
+    static const char name[] = "mce_led_breathing";
 
-	if( allow_sw_breathing_id )
-		g_source_remove(allow_sw_breathing_id), allow_sw_breathing_id = 0;
+    if( allow_sw_breathing_id )
+        g_source_remove(allow_sw_breathing_id), allow_sw_breathing_id = 0;
 
-	if( allow_sw_breathing_active != enable ) {
-		allow_sw_breathing_active = allow_sw_breathing_target = enable;
+    if( allow_sw_breathing_active != enable ) {
+        allow_sw_breathing_active = allow_sw_breathing_target = enable;
 
-		if( allow_sw_breathing_active ) {
-			wakelock_lock(name, -1);
-			mce_log(LL_DEBUG, "sw breathing wakelock: acquired");
-			mce_hybris_indicator_enable_breathing(true);
-		}
-		else {
-			mce_hybris_indicator_enable_breathing(false);
-			mce_log(LL_DEBUG, "sw breathing wakelock: released");
-			wakelock_unlock(name);
-		}
-	}
+        if( allow_sw_breathing_active ) {
+            wakelock_lock(name, -1);
+            mce_log(LL_DEBUG, "sw breathing wakelock: acquired");
+            mce_hybris_indicator_enable_breathing(true);
+        }
+        else {
+            mce_hybris_indicator_enable_breathing(false);
+            mce_log(LL_DEBUG, "sw breathing wakelock: released");
+            wakelock_unlock(name);
+        }
+    }
 }
 
 /** Initialize sw breathing state data
  */
 static void led_sw_breathing_init(void)
 {
-	/* sw_breath_enabled */
-	mce_setting_notifier_add(MCE_SETTING_LED_PATH,
-			       MCE_SETTING_LED_SW_BREATH_ENABLED,
-			       led_sw_breathing_setting_cb,
-			       &sw_breathing_enabled_setting_id);
+    /* sw_breath_enabled */
+    mce_setting_notifier_add(MCE_SETTING_LED_PATH,
+                             MCE_SETTING_LED_SW_BREATH_ENABLED,
+                             led_sw_breathing_setting_cb,
+                             &sw_breathing_enabled_setting_id);
 
-	mce_setting_get_bool(MCE_SETTING_LED_SW_BREATH_ENABLED,
-			   &sw_breathing_enabled);
+    mce_setting_get_bool(MCE_SETTING_LED_SW_BREATH_ENABLED,
+                         &sw_breathing_enabled);
 
-	/* sw_breath_battery_limit */
-	mce_setting_notifier_add(MCE_SETTING_LED_PATH,
-			       MCE_SETTING_LED_SW_BREATH_BATTERY_LIMIT,
-			       led_sw_breathing_setting_cb,
-			       &sw_breathing_battery_limit_setting_id);
+    /* sw_breath_battery_limit */
+    mce_setting_notifier_add(MCE_SETTING_LED_PATH,
+                             MCE_SETTING_LED_SW_BREATH_BATTERY_LIMIT,
+                             led_sw_breathing_setting_cb,
+                             &sw_breathing_battery_limit_setting_id);
 
-	mce_setting_get_int(MCE_SETTING_LED_SW_BREATH_BATTERY_LIMIT,
-			  &sw_breathing_battery_limit);
+    mce_setting_get_int(MCE_SETTING_LED_SW_BREATH_BATTERY_LIMIT,
+                        &sw_breathing_battery_limit);
 }
 
 /** De-initialize sw breathing state data
  */
 static void led_sw_breathing_quit(void)
 {
-	mce_setting_notifier_remove(sw_breathing_battery_limit_setting_id),
-		sw_breathing_battery_limit_setting_id = 0;
+    mce_setting_notifier_remove(sw_breathing_battery_limit_setting_id),
+        sw_breathing_battery_limit_setting_id = 0;
 
-	mce_setting_notifier_remove(sw_breathing_enabled_setting_id),
-		sw_breathing_enabled_setting_id = 0;
+    mce_setting_notifier_remove(sw_breathing_enabled_setting_id),
+        sw_breathing_enabled_setting_id = 0;
 
-	led_sw_breathing_allow_now(false);
+    led_sw_breathing_allow_now(false);
 }
-
 
 /* ========================================================================= *
  * LED_COMBINATION_RULES
@@ -1941,99 +1937,99 @@ static void led_sw_breathing_quit(void)
  */
 static gboolean led_combination_rules_init(void)
 {
-	gboolean status = FALSE;
-	gchar **crlist = NULL;
-	gsize length;
-	gint i;
+    gboolean status = FALSE;
+    gchar **crlist = NULL;
+    gsize length;
+    gint i;
 
-	/* Get the list of valid LED patttern combination rules */
-	crlist = mce_conf_get_string_list(MCE_CONF_LED_GROUP,
-					  MCE_CONF_LED_COMBINATION_RULES,
-					  &length);
+    /* Get the list of valid LED patttern combination rules */
+    crlist = mce_conf_get_string_list(MCE_CONF_LED_GROUP,
+                                      MCE_CONF_LED_COMBINATION_RULES,
+                                      &length);
 
-	/* Treat failed conf-value reads as if they were due to invalid keys
-	 * rather than failed allocations; let future allocation attempts fail
-	 * instead; otherwise we'll miss the real invalid key failures
-	 */
-	if (crlist == NULL) {
-		mce_log(LL_WARN,
-			"Failed to configure LED pattern combination rules");
-		status = TRUE;
-		goto EXIT;
-	}
+    /* Treat failed conf-value reads as if they were due to invalid keys
+     * rather than failed allocations; let future allocation attempts fail
+     * instead; otherwise we'll miss the real invalid key failures
+     */
+    if (crlist == NULL) {
+        mce_log(LL_WARN,
+                "Failed to configure LED pattern combination rules");
+        status = TRUE;
+        goto EXIT;
+    }
 
-	/* Used for all combination patterns */
-	for (i = 0; crlist[i]; i++) {
-		gchar **tmp;
+    /* Used for all combination patterns */
+    for (i = 0; crlist[i]; i++) {
+        gchar **tmp;
 
-		mce_log(LL_DEBUG,
-			"Getting LED pattern combination rule for: %s",
-			crlist[i]);
+        mce_log(LL_DEBUG,
+                "Getting LED pattern combination rule for: %s",
+                crlist[i]);
 
-		tmp = mce_conf_get_string_list(led_pattern_group,
-					       crlist[i],
-					       &length);
+        tmp = mce_conf_get_string_list(led_pattern_group,
+                                       crlist[i],
+                                       &length);
 
-		if (tmp != NULL) {
-			combination_rule_struct *cr = NULL;
-			guint j;
+        if (tmp != NULL) {
+            combination_rule_struct *cr = NULL;
+            guint j;
 
-			if (length < 2) {
-				mce_log(LL_ERR,
-					"LED Pattern Combination rule `%s'",
-					crlist[i]);
-				g_strfreev(tmp);
-				goto EXIT2;
-			}
+            if (length < 2) {
+                mce_log(LL_ERR,
+                        "LED Pattern Combination rule `%s'",
+                        crlist[i]);
+                g_strfreev(tmp);
+                goto EXIT2;
+            }
 
-			cr = g_slice_new(combination_rule_struct);
+            cr = g_slice_new(combination_rule_struct);
 
-			if (cr == NULL) {
-				g_strfreev(tmp);
-				goto EXIT2;
-			}
+            if (cr == NULL) {
+                g_strfreev(tmp);
+                goto EXIT2;
+            }
 
-			cr->rulename = strdup(tmp[0]);
-			cr->pre_requisites = g_queue_new();
+            cr->rulename = strdup(tmp[0]);
+            cr->pre_requisites = g_queue_new();
 
-			for (j = 1; j < length; j++) {
-				gchar *str = strdup(tmp[j]);
-				GList *glp;
-				combination_rule_struct *xrf = NULL;
+            for (j = 1; j < length; j++) {
+                gchar *str = strdup(tmp[j]);
+                GList *glp;
+                combination_rule_struct *xrf = NULL;
 
-				g_queue_push_head(cr->pre_requisites, str);
+                g_queue_push_head(cr->pre_requisites, str);
 
-				glp = g_queue_find_custom(combination_rule_xref_list, str, led_pattern_find_by_name_cb);
+                glp = g_queue_find_custom(combination_rule_xref_list, str, led_pattern_find_by_name_cb);
 
-				if ((glp == NULL) || (glp->data == NULL)) {
-					xrf = g_slice_new(combination_rule_struct);
-					xrf->rulename = str;
-					xrf->pre_requisites = g_queue_new();
-					g_queue_push_head(combination_rule_xref_list, xrf);
-				} else {
-					xrf = (combination_rule_struct *)glp->data;
-				}
+                if ((glp == NULL) || (glp->data == NULL)) {
+                    xrf = g_slice_new(combination_rule_struct);
+                    xrf->rulename = str;
+                    xrf->pre_requisites = g_queue_new();
+                    g_queue_push_head(combination_rule_xref_list, xrf);
+                } else {
+                    xrf = (combination_rule_struct *)glp->data;
+                }
 
-				/* If the cross reference isn't in the list
-				 * already, add it
-				 */
-				if (g_queue_find_custom(xrf->pre_requisites, cr->rulename, led_pattern_find_by_name_cb) == NULL) {
-					g_queue_push_head(xrf->pre_requisites,
-							  cr->rulename);
-				}
-			}
+                /* If the cross reference isn't in the list
+                 * already, add it
+                 */
+                if (g_queue_find_custom(xrf->pre_requisites, cr->rulename, led_pattern_find_by_name_cb) == NULL) {
+                    g_queue_push_head(xrf->pre_requisites,
+                                      cr->rulename);
+                }
+            }
 
-			g_queue_push_head(combination_rule_list, cr);
-		}
-	}
+            g_queue_push_head(combination_rule_list, cr);
+        }
+    }
 
-	status = TRUE;
+    status = TRUE;
 
 EXIT2:
-	g_strfreev(crlist);
+    g_strfreev(crlist);
 
 EXIT:
-	return status;
+    return status;
 }
 
 /**
@@ -2043,25 +2039,25 @@ EXIT:
  */
 static void led_combination_rules_update_dependents(const gchar *const name)
 {
-	GList *glp;
+    GList *glp;
 
-	if (name == NULL) {
-		mce_log(LL_CRIT,
-			"called with name == NULL");
-		goto EXIT;
-	}
+    if (name == NULL) {
+        mce_log(LL_CRIT,
+                "called with name == NULL");
+        goto EXIT;
+    }
 
-	if ((glp = g_queue_find_custom(combination_rule_xref_list, name,
-				       led_pattern_find_by_name_cb)) != NULL) {
-		combination_rule_struct *xrf = glp->data;
+    if ((glp = g_queue_find_custom(combination_rule_xref_list, name,
+                                   led_pattern_find_by_name_cb)) != NULL) {
+        combination_rule_struct *xrf = glp->data;
 
-		/* Update all combination rules that this pattern influences */
-		g_queue_foreach(xrf->pre_requisites,
-				led_combination_rules_rethink_state, NULL);
-	}
+        /* Update all combination rules that this pattern influences */
+        g_queue_foreach(xrf->pre_requisites,
+                        led_combination_rules_rethink_state, NULL);
+    }
 
 EXIT:
-	return;
+    return;
 }
 
 /**
@@ -2072,40 +2068,40 @@ EXIT:
  */
 static void led_combination_rules_rethink_state(gpointer name, gpointer data)
 {
-	combination_rule_struct *cr;
-	gboolean enabled = TRUE;
-	pattern_struct *psp;
-	GList *glp;
-	gchar *tmp;
-	gint i;
+    combination_rule_struct *cr;
+    gboolean enabled = TRUE;
+    pattern_struct *psp;
+    GList *glp;
+    gchar *tmp;
+    gint i;
 
-	(void)data;
+    (void)data;
 
-	if ((glp = g_queue_find_custom(combination_rule_list,
-				       name, led_pattern_find_by_name_cb)) == NULL)
-		goto EXIT;
+    if ((glp = g_queue_find_custom(combination_rule_list,
+                                   name, led_pattern_find_by_name_cb)) == NULL)
+        goto EXIT;
 
-	cr = glp->data;
+    cr = glp->data;
 
-	/* If all patterns in the pre_requisite list are enabled,
-	 * then enable this pattern, else disable it
-	 */
-	for (i = 0; (tmp = g_queue_peek_nth(cr->pre_requisites, i)) != NULL; i++) {
-		/* We've got a pattern name; check if that pattern is active */
-		if (((psp = led_lookup_pattern(tmp)) == NULL) ||
-		    (psp->active == FALSE)) {
-			enabled = FALSE;
-			break;
-		}
-	}
+    /* If all patterns in the pre_requisite list are enabled,
+     * then enable this pattern, else disable it
+     */
+    for (i = 0; (tmp = g_queue_peek_nth(cr->pre_requisites, i)) != NULL; i++) {
+        /* We've got a pattern name; check if that pattern is active */
+        if (((psp = led_lookup_pattern(tmp)) == NULL) ||
+            (psp->active == FALSE)) {
+            enabled = FALSE;
+            break;
+        }
+    }
 
-	if ((psp = led_lookup_pattern(name)) == NULL)
-		goto EXIT;
+    if ((psp = led_lookup_pattern(name)) == NULL)
+        goto EXIT;
 
-	led_pattern_set_active(psp, enabled);
+    led_pattern_set_active(psp, enabled);
 
 EXIT:
-	return;
+    return;
 }
 
 /* ========================================================================= *
@@ -2121,105 +2117,105 @@ EXIT:
  */
 static gboolean led_hybris_init_patterns(void)
 {
-	enum {
-		IDX_PRIO,       /* Pattern priority field */
-		IDX_SCREEN_ON,  /* Pattern screen display policy field */
-		IDX_TIMEOUT,    /* Pattern timeout field */
-		IDX_ON_PERIOD,  /* On-period field */
-		IDX_OFF_PERIOD, /* Off-period field */
-		IDX_COLOR,      /* LED color field */
-		IDX_NUMOF
-	};
+    enum {
+        IDX_PRIO,       /* Pattern priority field */
+        IDX_SCREEN_ON,  /* Pattern screen display policy field */
+        IDX_TIMEOUT,    /* Pattern timeout field */
+        IDX_ON_PERIOD,  /* On-period field */
+        IDX_OFF_PERIOD, /* Off-period field */
+        IDX_COLOR,      /* LED color field */
+        IDX_NUMOF
+    };
 
-	gboolean  status  = FALSE;
-	gchar   **require = NULL;
-	gchar   **disable = NULL;
-	gchar   **pattern = NULL;
+    gboolean  status  = FALSE;
+    gchar   **require = NULL;
+    gchar   **disable = NULL;
+    gchar   **pattern = NULL;
 
-	/* Get the list of required LED patterns */
-	require = mce_conf_get_string_list(MCE_CONF_LED_GROUP,
-					   MCE_CONF_LED_PATTERNS_REQUIRED, 0);
-	string_list_remove_duplicates(require);
+    /* Get the list of required LED patterns */
+    require = mce_conf_get_string_list(MCE_CONF_LED_GROUP,
+                                       MCE_CONF_LED_PATTERNS_REQUIRED, 0);
+    string_list_remove_duplicates(require);
 
-	/* Get the list of disabled LED patterns */
-	disable = mce_conf_get_string_list(MCE_CONF_LED_GROUP,
-					   MCE_CONF_LED_PATTERNS_DISABLED, 0);
-	string_list_remove_duplicates(disable);
+    /* Get the list of disabled LED patterns */
+    disable = mce_conf_get_string_list(MCE_CONF_LED_GROUP,
+                                       MCE_CONF_LED_PATTERNS_DISABLED, 0);
+    string_list_remove_duplicates(disable);
 
-	/* Get the list of configured patterns */
-	pattern = mce_conf_get_keys(led_pattern_group, 0);
-	string_list_remove_duplicates(pattern);
+    /* Get the list of configured patterns */
+    pattern = mce_conf_get_keys(led_pattern_group, 0);
+    string_list_remove_duplicates(pattern);
 
-	if( !pattern || !*pattern ) {
-		mce_log(LL_WARN, "No LED patterns configured");
-		goto EXIT;
-	}
+    if( !pattern || !*pattern ) {
+        mce_log(LL_WARN, "No LED patterns configured");
+        goto EXIT;
+    }
 
-	/* Check if we have data for required patterns */
-	if( require && *require ) {
-		for( size_t i = 0; require[i]; ++i ) {
-			if( !string_list_includes_item(pattern, require[i]) )
-				mce_log(LL_WARN, "Required LED pattern "
-					"'%s' not defined", require[i]);
-		}
-	}
+    /* Check if we have data for required patterns */
+    if( require && *require ) {
+        for( size_t i = 0; require[i]; ++i ) {
+            if( !string_list_includes_item(pattern, require[i]) )
+                mce_log(LL_WARN, "Required LED pattern "
+                        "'%s' not defined", require[i]);
+        }
+    }
 
-	for( size_t i = 0; pattern[i]; i++ ) {
-		const char *name = pattern[i];
-		if( string_list_includes_item(disable, name) ) {
-			mce_log(LL_NOTICE,"LED pattern '%s' disabled", name);
-			continue;
-		}
+    for( size_t i = 0; pattern[i]; i++ ) {
+        const char *name = pattern[i];
+        if( string_list_includes_item(disable, name) ) {
+            mce_log(LL_NOTICE,"LED pattern '%s' disabled", name);
+            continue;
+        }
 
-		gsize length = 0;
-		gchar **v = mce_conf_get_string_list(led_pattern_group,
-						     name, &length);
-		if( !v ) {
-			mce_log(LL_WARN,"LED pattern '%s' not configured",
-				name);
-		}
-		else if( length != IDX_NUMOF ) {
-			mce_log(LL_ERR,"LED pattern '%s' is invalid",
-				name);
-		}
-		else {
-			mce_log(LL_DEBUG,"Getting LED pattern for: %s",
-				name);
+        gsize length = 0;
+        gchar **v = mce_conf_get_string_list(led_pattern_group,
+                                             name, &length);
+        if( !v ) {
+            mce_log(LL_WARN,"LED pattern '%s' not configured",
+                    name);
+        }
+        else if( length != IDX_NUMOF ) {
+            mce_log(LL_ERR,"LED pattern '%s' is invalid",
+                    name);
+        }
+        else {
+            mce_log(LL_DEBUG,"Getting LED pattern for: %s",
+                    name);
 
-			pattern_struct *psp = led_pattern_create();
+            pattern_struct *psp = led_pattern_create();
 
-			psp->name       = strdup(name);
-			psp->priority   = strtol(v[IDX_PRIO], 0, 0);
-			psp->policy     = strtol(v[IDX_SCREEN_ON], 0, 0);
-			psp->timeout    = strtol(v[IDX_TIMEOUT], 0, 0) ?: -1;
-			psp->on_period  = strtol(v[IDX_ON_PERIOD], 0, 0);
-			psp->off_period = strtol(v[IDX_OFF_PERIOD], 0, 0);
-			psp->rgb_color  = strtol(v[IDX_COLOR], 0, 16);
-			psp->active     = FALSE;
-			psp->enabled    = led_setting_track_enabled(name, &psp->setting_id);
-			psp->breathing  = mce_conf_get_bool(MCE_CONF_LED_PATTERN_BREATHING_GROUP, psp->name, false);
+            psp->name       = strdup(name);
+            psp->priority   = strtol(v[IDX_PRIO], 0, 0);
+            psp->policy     = strtol(v[IDX_SCREEN_ON], 0, 0);
+            psp->timeout    = strtol(v[IDX_TIMEOUT], 0, 0) ?: -1;
+            psp->on_period  = strtol(v[IDX_ON_PERIOD], 0, 0);
+            psp->off_period = strtol(v[IDX_OFF_PERIOD], 0, 0);
+            psp->rgb_color  = strtol(v[IDX_COLOR], 0, 16);
+            psp->active     = FALSE;
+            psp->enabled    = led_setting_track_enabled(name, &psp->setting_id);
+            psp->breathing  = mce_conf_get_bool(MCE_CONF_LED_PATTERN_BREATHING_GROUP, psp->name, false);
 
-			g_queue_insert_sorted(pattern_stack, psp,
-					      led_pattern_sort_by_priority_cb,
-					      NULL);
-		}
-		g_strfreev(v);
-	}
+            g_queue_insert_sorted(pattern_stack, psp,
+                                  led_pattern_sort_by_priority_cb,
+                                  NULL);
+        }
+        g_strfreev(v);
+    }
 
-	led_combination_rules_init();
+    led_combination_rules_init();
 
-	/* Set the LED brightness */
-	datapipe_exec_full(&led_brightness_pipe,
-			   GINT_TO_POINTER(maximum_led_brightness));
+    /* Set the LED brightness */
+    datapipe_exec_full(&led_brightness_pipe,
+                       GINT_TO_POINTER(maximum_led_brightness));
 
-	status = TRUE;
+    status = TRUE;
 
 EXIT:
-	g_strfreev(pattern);
-	g_strfreev(disable);
-	g_strfreev(require);
+    g_strfreev(pattern);
+    g_strfreev(disable);
+    g_strfreev(require);
 
-	return status;
+    return status;
 }
 
 /**
@@ -2229,20 +2225,20 @@ EXIT:
  */
 static void led_hybris_program(const pattern_struct *const pattern)
 {
-	int r = (pattern->rgb_color >> 16) & 0xff;
-	int g = (pattern->rgb_color >>  8) & 0xff;
-	int b = (pattern->rgb_color >>  0) & 0xff;
+    int r = (pattern->rgb_color >> 16) & 0xff;
+    int g = (pattern->rgb_color >>  8) & 0xff;
+    int b = (pattern->rgb_color >>  0) & 0xff;
 
-	mce_hybris_indicator_set_pattern(r, g, b,
-					 pattern->on_period,
-					 pattern->off_period);
+    mce_hybris_indicator_set_pattern(r, g, b,
+                                     pattern->on_period,
+                                     pattern->off_period);
 }
 
 /** Disable the libhybris-LED
  */
 static void led_hybris_disable(void)
 {
-	mce_hybris_indicator_set_pattern(0,0,0, 0,0);
+    mce_hybris_indicator_set_pattern(0,0,0, 0,0);
 }
 
 /**
@@ -2254,22 +2250,22 @@ static void led_hybris_disable(void)
  */
 static void led_hybris_set_brightness(gint brightness)
 {
-	if (brightness < -1 || brightness > (gint)maximum_led_brightness) {
-		mce_log(LL_WARN, "Invalid brightness value %d", brightness);
-		return;
-	}
+    if (brightness < -1 || brightness > (gint)maximum_led_brightness) {
+        mce_log(LL_WARN, "Invalid brightness value %d", brightness);
+        return;
+    }
 
-	if( active_brightness == brightness )
-		return;
+    if( active_brightness == brightness )
+        return;
 
-	if( brightness != -1 )
-		active_brightness = brightness;
+    if( brightness != -1 )
+        active_brightness = brightness;
 
-	mce_log(LL_DEBUG, "Brightness set to %d", active_brightness);
+    mce_log(LL_DEBUG, "Brightness set to %d", active_brightness);
 
-	/* Scale from [1...100%] to [1...255] range */
-	brightness = mce_xlat_int(1,maximum_led_brightness, 1,255, brightness);
-	mce_hybris_indicator_set_brightness(brightness);
+    /* Scale from [1...100%] to [1...255] range */
+    brightness = mce_xlat_int(1,maximum_led_brightness, 1,255, brightness);
+    mce_hybris_indicator_set_brightness(brightness);
 }
 #endif /* ENABLE_HYBRIS */
 
@@ -2284,27 +2280,27 @@ static void led_hybris_set_brightness(gint brightness)
  */
 static led_type_t led_backend_type(void)
 {
-	static led_type_t led_type = LED_TYPE_UNSET;
+    static led_type_t led_type = LED_TYPE_UNSET;
 
-	/* If we have the LED type already, return it */
-	if (led_type != LED_TYPE_UNSET)
-		goto EXIT;
+    /* If we have the LED type already, return it */
+    if (led_type != LED_TYPE_UNSET)
+        goto EXIT;
 
-	led_type = LED_TYPE_NONE;
+    led_type = LED_TYPE_NONE;
 
 #ifdef ENABLE_HYBRIS
-	/* Use mce-plugin-libhybris if available */
-	if( mce_hybris_indicator_init() ) {
-		led_type = LED_TYPE_HYBRIS;
-		led_pattern_group = MCE_CONF_LED_PATTERN_HYBRIS_GROUP;
-		maximum_led_brightness = MAXIMUM_HYBRIS_LED_BRIGHTNESS;
-	}
+    /* Use mce-plugin-libhybris if available */
+    if( mce_hybris_indicator_init() ) {
+        led_type = LED_TYPE_HYBRIS;
+        led_pattern_group = MCE_CONF_LED_PATTERN_HYBRIS_GROUP;
+        maximum_led_brightness = MAXIMUM_HYBRIS_LED_BRIGHTNESS;
+    }
 #endif
 
-	mce_log(LL_DEBUG, "LED-type: %d", led_type);
+    mce_log(LL_DEBUG, "LED-type: %d", led_type);
 
 EXIT:
-	return led_type;
+    return led_type;
 }
 
 /**
@@ -2314,15 +2310,15 @@ EXIT:
  */
 static void led_backend_program(const pattern_struct *const pattern)
 {
-	switch (led_backend_type()) {
+    switch (led_backend_type()) {
 #ifdef ENABLE_HYBRIS
-	case LED_TYPE_HYBRIS:
-		led_hybris_program(pattern);
-		break;
+    case LED_TYPE_HYBRIS:
+        led_hybris_program(pattern);
+        break;
 #endif
-	default:
-		break;
-	}
+    default:
+        break;
+    }
 }
 
 /**
@@ -2330,15 +2326,15 @@ static void led_backend_program(const pattern_struct *const pattern)
  */
 static void led_backend_disable(void)
 {
-	switch (led_backend_type()) {
+    switch (led_backend_type()) {
 #ifdef ENABLE_HYBRIS
-	case LED_TYPE_HYBRIS:
-		led_hybris_disable();
-		break;
+    case LED_TYPE_HYBRIS:
+        led_hybris_disable();
+        break;
 #endif
-	default:
-		break;
-	}
+    default:
+        break;
+    }
 }
 
 /* ========================================================================= *
@@ -2352,34 +2348,34 @@ static void led_backend_disable(void)
  */
 static gboolean led_init_patterns(void)
 {
-	gboolean status = TRUE;
+    gboolean status = TRUE;
 
-	/* Type specific pattern configuration */
-	switch (led_backend_type()) {
+    /* Type specific pattern configuration */
+    switch (led_backend_type()) {
 #ifdef ENABLE_HYBRIS
-	case LED_TYPE_HYBRIS:
-		status = led_hybris_init_patterns();
-		break;
+    case LED_TYPE_HYBRIS:
+        status = led_hybris_init_patterns();
+        break;
 #endif
-	default:
-		break;
-	}
+    default:
+        break;
+    }
 
-	/* Handle common pattern initialization */
-	for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
-		pattern_struct *psp = iter->data;
+    /* Handle common pattern initialization */
+    for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
+        pattern_struct *psp = iter->data;
 
-		/* Add hbtimers for patterns that use timeout */
-		if( psp->timeout > 0 ) {
-			psp->timeout_id =
-				mce_hbtimer_create(psp->name,
-						   psp->timeout * 1000,
-						   led_pattern_timeout_cb,
-						   psp);
-		}
-	}
+        /* Add hbtimers for patterns that use timeout */
+        if( psp->timeout > 0 ) {
+            psp->timeout_id =
+                mce_hbtimer_create(psp->name,
+                                   psp->timeout * 1000,
+                                   led_pattern_timeout_cb,
+                                   psp);
+        }
+    }
 
-	return status;
+    return status;
 }
 
 /**
@@ -2390,19 +2386,19 @@ static gboolean led_init_patterns(void)
  */
 static pattern_struct *led_lookup_pattern(const gchar *const name)
 {
-	pattern_struct *psp = NULL;
-	GList *glp;
+    pattern_struct *psp = NULL;
+    GList *glp;
 
-	if (name == NULL)
-		goto EXIT;
+    if (name == NULL)
+        goto EXIT;
 
-	if ((glp = g_queue_find_custom(pattern_stack,
-				       name, led_pattern_find_by_name_cb)) != NULL) {
-		psp = (pattern_struct *)glp->data;
-	}
+    if ((glp = g_queue_find_custom(pattern_stack,
+                                   name, led_pattern_find_by_name_cb)) != NULL) {
+        psp = (pattern_struct *)glp->data;
+    }
 
 EXIT:
-	return psp;
+    return psp;
 }
 
 /**
@@ -2412,28 +2408,28 @@ EXIT:
  */
 static void led_activate_pattern(const gchar *const name)
 {
-	pattern_struct *psp;
+    pattern_struct *psp;
 
-	if (name == NULL) {
-		mce_log(LL_CRIT,
-			"called with name == NULL");
-		goto EXIT;
-	}
+    if (name == NULL) {
+        mce_log(LL_CRIT,
+                "called with name == NULL");
+        goto EXIT;
+    }
 
-	if ((psp = led_lookup_pattern(name)) != NULL) {
-		if( !psp->active && psp->policy == 6 )
-			psp->undecided = TRUE;
-		led_pattern_set_active(psp, TRUE);
-		led_combination_rules_update_dependents(name);
-		led_update_active_pattern();
-	} else {
-		mce_log(LL_DEBUG,
-			"Received request to activate "
-			"a non-existing LED pattern '%s'", name);
-	}
+    if ((psp = led_lookup_pattern(name)) != NULL) {
+        if( !psp->active && psp->policy == 6 )
+            psp->undecided = TRUE;
+        led_pattern_set_active(psp, TRUE);
+        led_combination_rules_update_dependents(name);
+        led_update_active_pattern();
+    } else {
+        mce_log(LL_DEBUG,
+                "Received request to activate "
+                "a non-existing LED pattern '%s'", name);
+    }
 
 EXIT:
-	return;
+    return;
 }
 
 /**
@@ -2443,17 +2439,17 @@ EXIT:
  */
 static void led_deactivate_pattern(const gchar *const name)
 {
-	pattern_struct *psp;
+    pattern_struct *psp;
 
-	if ((psp = led_lookup_pattern(name)) != NULL) {
-		led_pattern_set_active(psp, FALSE);
-		led_combination_rules_update_dependents(name);
-		led_update_active_pattern();
-	} else {
-		mce_log(LL_DEBUG,
-			"Received request to deactivate "
-			"a non-existing LED pattern '%s'", name);
-	}
+    if ((psp = led_lookup_pattern(name)) != NULL) {
+        led_pattern_set_active(psp, FALSE);
+        led_combination_rules_update_dependents(name);
+        led_update_active_pattern();
+    } else {
+        mce_log(LL_DEBUG,
+                "Received request to deactivate "
+                "a non-existing LED pattern '%s'", name);
+    }
 }
 
 /**
@@ -2461,41 +2457,41 @@ static void led_deactivate_pattern(const gchar *const name)
  */
 static void led_update_active_pattern(void)
 {
-	pattern_struct *active = NULL;
+    pattern_struct *active = NULL;
 
-	/* First: Handle MCE side transitions
-	 */
-	if( pattern_stack ) {
-		/* Update eligibility of all patterns */
-		for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
-			pattern_struct *pattern = iter->data;
-			led_pattern_update_eligible(pattern);
-		}
+    /* First: Handle MCE side transitions
+     */
+    if( pattern_stack ) {
+        /* Update eligibility of all patterns */
+        for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
+            pattern_struct *pattern = iter->data;
+            led_pattern_update_eligible(pattern);
+        }
 
-		/* Select the first / highest priority eligible pattern */
-		for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
-			pattern_struct *pattern = iter->data;
-			if( pattern->eligible ) {
-				active = pattern;
-				break;
-			}
-		}
-	}
+        /* Select the first / highest priority eligible pattern */
+        for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
+            pattern_struct *pattern = iter->data;
+            if( pattern->eligible ) {
+                active = pattern;
+                break;
+            }
+        }
+    }
 
-	led_set_active_pattern(active);
+    led_set_active_pattern(active);
 
-	/* Then: Synchronize to hybris plugin
-	 */
-	if( pattern_stack ) {
-		/* Re-evaluate breathing policy */
-		led_sw_breathing_rethink();
+    /* Then: Synchronize to hybris plugin
+     */
+    if( pattern_stack ) {
+        /* Re-evaluate breathing policy */
+        led_sw_breathing_rethink();
 
-		/* Communicate eligibility changes to hybris plugin */
-		for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
-			pattern_struct *pattern = iter->data;
-			led_pattern_sync_eligible(pattern);
-		}
-	}
+        /* Communicate eligibility changes to hybris plugin */
+        for( GList *iter = pattern_stack->head; iter; iter = iter->next ) {
+            pattern_struct *pattern = iter->data;
+            led_pattern_sync_eligible(pattern);
+        }
+    }
 }
 
 /** Setter function for active_pattern
@@ -2504,25 +2500,25 @@ static void led_update_active_pattern(void)
  */
 static void led_set_active_pattern(pattern_struct *pattern)
 {
-	if( active_pattern == pattern )
-		goto EXIT;
+    if( active_pattern == pattern )
+        goto EXIT;
 
-	mce_log(LL_DEVEL, "active led pattern: %s -> %s",
-		active_pattern ? active_pattern->name : "none",
-		pattern        ? pattern->name        : "none");
+    mce_log(LL_DEVEL, "active led pattern: %s -> %s",
+            active_pattern ? active_pattern->name : "none",
+            pattern        ? pattern->name        : "none");
 
-	active_pattern = pattern;
+    active_pattern = pattern;
 
-	if( active_pattern ) {
-		led_backend_program(active_pattern);
-	}
-	else {
-		led_backend_disable();
-	}
+    if( active_pattern ) {
+        led_backend_program(active_pattern);
+    }
+    else {
+        led_backend_disable();
+    }
 
-	led_sw_breathing_rethink();
+    led_sw_breathing_rethink();
 EXIT:
-	return;
+    return;
 }
 
 /** Enable / disable regular LED patterns
@@ -2531,14 +2527,14 @@ EXIT:
  */
 static void led_set_enabled(bool enable)
 {
-	if( led_enabled != enable ) {
-		mce_log(LL_DEBUG, "led_enabled: %s -> %s", bool_repr(led_enabled), bool_repr(enable));
+    if( led_enabled != enable ) {
+        mce_log(LL_DEBUG, "led_enabled: %s -> %s", bool_repr(led_enabled), bool_repr(enable));
 
-		led_enabled = enable;
+        led_enabled = enable;
 
-		datapipe_exec_full(&led_enabled_pipe, GUINT_TO_POINTER(led_enabled));
-		led_update_active_pattern();
-	}
+        datapipe_exec_full(&led_enabled_pipe, GUINT_TO_POINTER(led_enabled));
+        led_update_active_pattern();
+    }
 }
 
 /* ========================================================================= *
@@ -2555,37 +2551,37 @@ static void led_set_enabled(bool enable)
  */
 const gchar *g_module_check_init(GModule *module)
 {
-	gchar *status = NULL;
+    gchar *status = NULL;
 
-	(void)module;
+    (void)module;
 
-	/* Append triggers/filters to datapipes */
-	led_datapipe_init();
+    /* Append triggers/filters to datapipes */
+    led_datapipe_init();
 
-	/* Setup a pattern stack,
-	 * a combination rule stack and a cross-refernce for said stack
-	 * and initialise the patterns
-	 */
-	pattern_stack = g_queue_new();
-	combination_rule_list = g_queue_new();
-	combination_rule_xref_list = g_queue_new();
+    /* Setup a pattern stack,
+     * a combination rule stack and a cross-refernce for said stack
+     * and initialise the patterns
+     */
+    pattern_stack = g_queue_new();
+    combination_rule_list = g_queue_new();
+    combination_rule_xref_list = g_queue_new();
 
-	if (led_init_patterns() == FALSE)
-		goto EXIT;
+    if (led_init_patterns() == FALSE)
+        goto EXIT;
 
-	/* Add dbus handlers */
-	led_dbus_init();
+    /* Add dbus handlers */
+    led_dbus_init();
 
-	/* Initialize sw breathing state data */
-	led_sw_breathing_init();
-	led_datapipe_charger_state_trigger(datapipe_value(&charger_state_pipe));
-	led_datapipe_battery_level_trigger(datapipe_value(&battery_level_pipe));
+    /* Initialize sw breathing state data */
+    led_sw_breathing_init();
+    led_datapipe_charger_state_trigger(datapipe_value(&charger_state_pipe));
+    led_datapipe_battery_level_trigger(datapipe_value(&battery_level_pipe));
 
-	/* Evaluate initial active pattern state */
-	led_set_enabled(true);
+    /* Evaluate initial active pattern state */
+    led_set_enabled(true);
 
 EXIT:
-	return status;
+    return status;
 }
 
 /**
@@ -2597,90 +2593,90 @@ EXIT:
  */
 void g_module_unload(GModule *module)
 {
-	(void)module;
+    (void)module;
 
-	/* Remove dbus handlers */
-	led_dbus_quit();
+    /* Remove dbus handlers */
+    led_dbus_quit();
 
-	/* Close files */
-	/* Remove triggers/filters from datapipes */
-	led_datapipe_quit();
+    /* Close files */
+    /* Remove triggers/filters from datapipes */
+    led_datapipe_quit();
 
-	/* Notify hybris plugin that we are about to exit */
+    /* Notify hybris plugin that we are about to exit */
 #ifdef ENABLE_HYBRIS
-	if( led_backend_type() == LED_TYPE_HYBRIS )
-		mce_hybris_indicator_shutdown();
+    if( led_backend_type() == LED_TYPE_HYBRIS )
+        mce_hybris_indicator_shutdown();
 #endif
 
-	/* Remove breathing timers and wakelocks */
-	led_sw_breathing_quit();
+    /* Remove breathing timers and wakelocks */
+    led_sw_breathing_quit();
 
-	/* Don't disable the LED on shutdown/reboot/acting dead */
-	if ((system_state != MCE_SYSTEM_STATE_ACTDEAD) &&
-	    (system_state != MCE_SYSTEM_STATE_SHUTDOWN) &&
-	    (system_state != MCE_SYSTEM_STATE_REBOOT)) {
-		led_set_active_pattern(0);
+    /* Don't disable the LED on shutdown/reboot/acting dead */
+    if ((system_state != MCE_SYSTEM_STATE_ACTDEAD) &&
+        (system_state != MCE_SYSTEM_STATE_SHUTDOWN) &&
+        (system_state != MCE_SYSTEM_STATE_REBOOT)) {
+        led_set_active_pattern(0);
 
-		switch (led_backend_type()) {
+        switch (led_backend_type()) {
 #ifdef ENABLE_HYBRIS
-		case LED_TYPE_HYBRIS:
-			/* The hybris plugin reprograms the led asynchronously
-			 * after some delay. In this case we want to block
-			 * until the led is actually turned off. */
-			mce_hybris_indicator_quit();
-			break;
+        case LED_TYPE_HYBRIS:
+            /* The hybris plugin reprograms the led asynchronously
+             * after some delay. In this case we want to block
+             * until the led is actually turned off. */
+            mce_hybris_indicator_quit();
+            break;
 #endif
-		default:
-			break;
-		}
-	}
+        default:
+            break;
+        }
+    }
 
-	/* Free the pattern stack */
-	if (pattern_stack != NULL) {
-		pattern_struct *psp;
+    /* Free the pattern stack */
+    if (pattern_stack != NULL) {
+        pattern_struct *psp;
 
-		while ((psp = g_queue_pop_head(pattern_stack)) != NULL) {
-			led_pattern_delete(psp);
-		}
+        while ((psp = g_queue_pop_head(pattern_stack)) != NULL) {
+            led_pattern_delete(psp);
+        }
 
-		g_queue_free(pattern_stack);
-		pattern_stack = NULL;
-	}
+        g_queue_free(pattern_stack);
+        pattern_stack = NULL;
+    }
 
-	/* Free the combination rule list */
-	if (combination_rule_list != NULL) {
-		combination_rule_struct *cr;
+    /* Free the combination rule list */
+    if (combination_rule_list != NULL) {
+        combination_rule_struct *cr;
 
-		while ((cr = g_queue_pop_head(combination_rule_list)) != NULL) {
-			gchar *tmp;
+        while ((cr = g_queue_pop_head(combination_rule_list)) != NULL) {
+            gchar *tmp;
 
-			while ((tmp = g_queue_pop_head(cr->pre_requisites)) != NULL) {
-				g_free(tmp);
-				tmp = NULL;
-			}
+            while ((tmp = g_queue_pop_head(cr->pre_requisites)) != NULL) {
+                g_free(tmp);
+                tmp = NULL;
+            }
 
-			g_queue_free(cr->pre_requisites);
-			cr->pre_requisites = NULL;
-			g_slice_free(combination_rule_struct, cr);
-		}
+            g_queue_free(cr->pre_requisites);
+            cr->pre_requisites = NULL;
+            g_slice_free(combination_rule_struct, cr);
+        }
 
-		g_queue_free(combination_rule_list);
-		combination_rule_list = NULL;
-	}
+        g_queue_free(combination_rule_list);
+        combination_rule_list = NULL;
+    }
 
-	/* Free the combination rule cross reference list */
-	if (combination_rule_xref_list != NULL) {
-		combination_rule_struct *xrf;
+    /* Free the combination rule cross reference list */
+    if (combination_rule_xref_list != NULL) {
+        combination_rule_struct *xrf;
 
-		while ((xrf = g_queue_pop_head(combination_rule_xref_list)) != NULL) {
-			g_queue_free(xrf->pre_requisites);
-			xrf->pre_requisites = NULL;
-			g_slice_free(combination_rule_struct, xrf);
-		}
+        while ((xrf = g_queue_pop_head(combination_rule_xref_list)) != NULL) {
+            g_queue_free(xrf->pre_requisites);
+            xrf->pre_requisites = NULL;
+            g_slice_free(combination_rule_struct, xrf);
+        }
 
-		g_queue_free(combination_rule_xref_list);
-		combination_rule_xref_list = NULL;
-	}
+        g_queue_free(combination_rule_xref_list);
+        combination_rule_xref_list = NULL;
+    }
 
-	return;
+    return;
 }
