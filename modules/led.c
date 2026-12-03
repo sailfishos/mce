@@ -215,6 +215,8 @@ static void              led_datapipe_call_state_trigger             (gconstpoin
 static void              led_datapipe_packagekit_locked_trigger      (gconstpointer data);
 static void              led_datapipe_osupdate_running_trigger       (gconstpointer data);
 static void              led_datapipe_master_radio_enabled_trigger   (gconstpointer data);
+static void              led_datapipe_device_inactive_cb             (gconstpointer const data);
+static void              led_datapipe_power_saving_mode_active_cb    (gconstpointer data);
 static void              led_datapipe_init                           (void);
 static void              led_datapipe_quit                           (void);
 
@@ -235,6 +237,8 @@ static void              led_type6_deactivate_cb                     (void *data
 static void              led_type6_operation                         (GFunc operation_cb);
 
 static void              led_os_update_rethink                       (void);
+
+static void              led_power_save_mode_rethink                 (void);
 
 static void              led_sw_breathing_setting_cb                 (GConfClient *const gcc, const guint id, GConfEntry *const entry, gpointer const data);
 static void              led_sw_breathing_rethink                    (void);
@@ -876,6 +880,12 @@ static bool osupdate_running = false;
 /** Cached master radio enable state */
 static bool master_radio_enabled = false;
 
+/** Cached inactivity state */
+static bool device_inactive = true;
+
+/** Cached power saving mode state */
+static bool power_saving_mode_active = false;
+
 /** Timestamp for latest user activity */
 static struct timeval       activity_time  = { .tv_sec = 0, .tv_usec = 0 };
 
@@ -966,6 +976,7 @@ static void led_datapipe_display_state_curr_trigger(gconstpointer data)
         break;
     }
 
+    led_power_save_mode_rethink();
     led_update_active_pattern();
     led_sw_breathing_rethink();
 
@@ -1221,6 +1232,38 @@ EXIT:
     return;
 }
 
+/** Change notifications for device_inactive_pipe
+ *
+ * @param data device_inactive_pipe status as a pointer
+ */
+static void led_datapipe_device_inactive_cb(gconstpointer const data)
+{
+    bool prev = device_inactive;
+
+    device_inactive = GPOINTER_TO_INT(data);
+
+    if( prev != device_inactive ) {
+        mce_log(LL_DEBUG, "device_inactive: %s -> %s", bool_repr(prev), bool_repr(device_inactive));
+        led_power_save_mode_rethink();
+    }
+}
+
+/** Handle power_saving_mode_active_pipe notifications
+ *
+ * @param data power_saving_mode_active_pipe status as a pointer
+ */
+static void led_datapipe_power_saving_mode_active_cb(gconstpointer data)
+{
+    bool prev = power_saving_mode_active;
+
+    power_saving_mode_active = GPOINTER_TO_INT(data);
+
+    if( prev != power_saving_mode_active ) {
+        mce_log(LL_DEBUG, "power_saving_mode_active: %s -> %s", bool_repr(prev), bool_repr(power_saving_mode_active));
+        led_power_save_mode_rethink();
+    }
+}
+
 /** Array of datapipe handlers */
 static datapipe_handler_t mce_led_datapipe_handlers[] =
 {
@@ -1280,6 +1323,14 @@ static datapipe_handler_t mce_led_datapipe_handlers[] =
     {
         .datapipe  = &devicelock_state_pipe,
         .output_cb = led_datapipe_devicelock_state_trigger,
+    },
+    {
+        .datapipe  = &device_inactive_pipe,
+        .output_cb = led_datapipe_device_inactive_cb,
+    },
+    {
+        .datapipe  = &power_saving_mode_active_pipe,
+        .output_cb = led_datapipe_power_saving_mode_active_cb,
     },
 
     // sentinel
@@ -1699,6 +1750,38 @@ static void led_os_update_rethink(void)
 
 EXIT:
     return;
+}
+
+/* ========================================================================= *
+ * LED_POWER_SAVE_MODE
+ * ========================================================================= */
+
+/** Evaluate whether PowerSaveMode led should be active or not
+ *
+ * Level is: PSM is active, display is on and device is in active use
+ *
+ * LED is triggered on level change edges, so that LED is activated
+ * - if device is in active use when PSM activates
+ * - when device that is in PSM is woken up
+ *
+ * Also note that default pattern configuration utilizes timeout and
+ * thus the pattern is automatically deactivated after 2 seconds even
+ * if the evaluated level remains high.
+ */
+static void led_power_save_mode_rethink(void)
+{
+    static bool active = false;
+
+    bool activate = power_saving_mode_active && !device_inactive && display_state_curr == MCE_DISPLAY_ON;
+
+    if( active != activate ) {
+        mce_log(LL_DEBUG, "psm indicator: %s -> %s", bool_repr(active), bool_repr(activate));
+
+        if( (active = activate) )
+            datapipe_exec_full(&led_pattern_activate_pipe, MCE_LED_PATTERN_POWER_SAVE_MODE_ACTIVE);
+        else
+            datapipe_exec_full(&led_pattern_deactivate_pipe, MCE_LED_PATTERN_POWER_SAVE_MODE_ACTIVE);
+    }
 }
 
 /* ========================================================================= *
