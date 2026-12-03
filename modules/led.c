@@ -380,7 +380,7 @@ static void string_list_remove_duplicates(gchar **list)
         else
             g_free(s);
     }
-    list[i+1] = 0;
+    list[i + 1] = 0;
 EXIT:
     return;
 }
@@ -448,12 +448,12 @@ static gint led_pattern_find_by_name_cb(gconstpointer data, gconstpointer userda
 {
     pattern_struct *psp;
 
-    if (data == NULL || userdata == NULL)
+    if( data == NULL || userdata == NULL )
         return -1;
 
     psp = (pattern_struct *)data;
 
-    if (psp->name == NULL)
+    if( psp->name == NULL )
         return -1;
 
     return strcmp(psp->name, (gchar *)userdata);
@@ -471,7 +471,7 @@ static gint led_pattern_find_by_setting_id_cb(gconstpointer data, gconstpointer 
 {
     pattern_struct *psp;
 
-    if ((data == NULL) || (userdata == NULL))
+    if( (data == NULL) || (userdata == NULL) )
         return -1;
 
     psp = (pattern_struct *)data;
@@ -925,7 +925,7 @@ static void led_datapipe_display_state_curr_trigger(gconstpointer data)
 
     struct timeval tv;
 
-    if (prev == display_state_curr)
+    if( prev == display_state_curr )
         goto EXIT;
 
     mce_log(LL_DEBUG, "display_state_curr: %s -> %s",
@@ -983,7 +983,7 @@ static void led_datapipe_led_brightness_trigger(gconstpointer data)
     mce_log(LL_DEBUG, "led_brightness: %d -> %d",
             prev, led_brightness);
 
-    switch (led_backend_type()) {
+    switch( led_backend_type() ) {
 #ifdef ENABLE_HYBRIS
     case LED_TYPE_HYBRIS:
         led_hybris_set_brightness(led_brightness);
@@ -1331,9 +1331,9 @@ static gboolean led_dbus_activate_pattern_cb(DBusMessage *const msg)
     gboolean status = FALSE;
     DBusError error = DBUS_ERROR_INIT;
 
-    if (dbus_message_get_args(msg, &error,
+    if( dbus_message_get_args(msg, &error,
                               DBUS_TYPE_STRING, &pattern,
-                              DBUS_TYPE_INVALID) == FALSE) {
+                              DBUS_TYPE_INVALID) == FALSE ) {
         // XXX: should we return an error instead?
         mce_log(LL_CRIT,
                 "Failed to get argument from %s.%s: %s",
@@ -1347,11 +1347,12 @@ static gboolean led_dbus_activate_pattern_cb(DBusMessage *const msg)
 
     led_activate_pattern(pattern);
 
-    if (no_reply == FALSE) {
+    if( no_reply == FALSE ) {
         DBusMessage *reply = dbus_new_method_reply(msg);
 
         status = dbus_send_message(reply);
-    } else {
+    }
+    else {
         status = TRUE;
     }
 
@@ -1373,9 +1374,9 @@ static gboolean led_dbus_deactivate_pattern_cb(DBusMessage *const msg)
     gboolean status = FALSE;
     DBusError error = DBUS_ERROR_INIT;
 
-    if (dbus_message_get_args(msg, &error,
+    if( dbus_message_get_args(msg, &error,
                               DBUS_TYPE_STRING, &pattern,
-                              DBUS_TYPE_INVALID) == FALSE) {
+                              DBUS_TYPE_INVALID) == FALSE ) {
         // XXX: should we return an error instead?
         mce_log(LL_CRIT,
                 "Failed to get argument from %s.%s: %s",
@@ -1389,11 +1390,12 @@ static gboolean led_dbus_deactivate_pattern_cb(DBusMessage *const msg)
 
     led_deactivate_pattern(pattern);
 
-    if (no_reply == FALSE) {
+    if( no_reply == FALSE ) {
         DBusMessage *reply = dbus_new_method_reply(msg);
 
         status = dbus_send_message(reply);
-    } else {
+    }
+    else {
         status = TRUE;
     }
 
@@ -1418,11 +1420,12 @@ static gboolean led_dbus_enable_led_cb(DBusMessage *const msg)
 
     led_set_enabled(true);
 
-    if (no_reply == FALSE) {
+    if( no_reply == FALSE ) {
         DBusMessage *reply = dbus_new_method_reply(msg);
 
         status = dbus_send_message(reply);
-    } else {
+    }
+    else {
         status = TRUE;
     }
 
@@ -1445,11 +1448,12 @@ static gboolean led_dbus_disable_led_cb(DBusMessage *const msg)
 
     led_set_enabled(false);
 
-    if (no_reply == FALSE) {
+    if( no_reply == FALSE ) {
         DBusMessage *reply = dbus_new_method_reply(msg);
 
         status = dbus_send_message(reply);
-    } else {
+    }
+    else {
         status = TRUE;
     }
 
@@ -1598,19 +1602,20 @@ static void led_setting_enabled_cb(GConfClient *const gcc, const guint id,
     (void)data;
 
     /* Key is unset */
-    if (gcv == NULL) {
+    if( gcv == NULL ) {
         mce_log(LL_DEBUG,
                 "GConf Key `%s' has been unset",
                 gconf_entry_get_key(entry));
         goto EXIT;
     }
 
-    if ((glp = g_queue_find_custom(pattern_stack,
-                                   &id, led_pattern_find_by_setting_id_cb)) != NULL) {
+    if( (glp = g_queue_find_custom(pattern_stack,
+                                   &id, led_pattern_find_by_setting_id_cb)) != NULL ) {
         psp = (pattern_struct *)glp->data;
         psp->enabled = gconf_value_get_bool(gcv);
         led_update_active_pattern();
-    } else {
+    }
+    else {
         mce_log(LL_WARN, "Spurious GConf value received; confused!");
     }
 
@@ -1683,7 +1688,6 @@ static void led_type6_revert_cb(void *data, void *aptr)
         mce_log(LL_DEBUG, "LED pattern %s: reverted", psp->name);
     }
     psp->undecided = FALSE;
-
 }
 
 /** De-activate all policy=6 led patterns
@@ -1951,7 +1955,7 @@ static gboolean led_combination_rules_init(void)
      * rather than failed allocations; let future allocation attempts fail
      * instead; otherwise we'll miss the real invalid key failures
      */
-    if (crlist == NULL) {
+    if( crlist == NULL ) {
         mce_log(LL_WARN,
                 "Failed to configure LED pattern combination rules");
         status = TRUE;
@@ -1959,7 +1963,7 @@ static gboolean led_combination_rules_init(void)
     }
 
     /* Used for all combination patterns */
-    for (i = 0; crlist[i]; i++) {
+    for( i = 0; crlist[i]; i++ ) {
         gchar **tmp;
 
         mce_log(LL_DEBUG,
@@ -1970,11 +1974,11 @@ static gboolean led_combination_rules_init(void)
                                        crlist[i],
                                        &length);
 
-        if (tmp != NULL) {
+        if( tmp != NULL ) {
             combination_rule_struct *cr = NULL;
             guint j;
 
-            if (length < 2) {
+            if( length < 2 ) {
                 mce_log(LL_ERR,
                         "LED Pattern Combination rule `%s'",
                         crlist[i]);
@@ -1984,7 +1988,7 @@ static gboolean led_combination_rules_init(void)
 
             cr = g_slice_new(combination_rule_struct);
 
-            if (cr == NULL) {
+            if( cr == NULL ) {
                 g_strfreev(tmp);
                 goto EXIT2;
             }
@@ -1992,7 +1996,7 @@ static gboolean led_combination_rules_init(void)
             cr->rulename = strdup(tmp[0]);
             cr->pre_requisites = g_queue_new();
 
-            for (j = 1; j < length; j++) {
+            for( j = 1; j < length; j++ ) {
                 gchar *str = strdup(tmp[j]);
                 GList *glp;
                 combination_rule_struct *xrf = NULL;
@@ -2001,19 +2005,20 @@ static gboolean led_combination_rules_init(void)
 
                 glp = g_queue_find_custom(combination_rule_xref_list, str, led_pattern_find_by_name_cb);
 
-                if ((glp == NULL) || (glp->data == NULL)) {
+                if( (glp == NULL) || (glp->data == NULL) ) {
                     xrf = g_slice_new(combination_rule_struct);
                     xrf->rulename = str;
                     xrf->pre_requisites = g_queue_new();
                     g_queue_push_head(combination_rule_xref_list, xrf);
-                } else {
+                }
+                else {
                     xrf = (combination_rule_struct *)glp->data;
                 }
 
                 /* If the cross reference isn't in the list
                  * already, add it
                  */
-                if (g_queue_find_custom(xrf->pre_requisites, cr->rulename, led_pattern_find_by_name_cb) == NULL) {
+                if( g_queue_find_custom(xrf->pre_requisites, cr->rulename, led_pattern_find_by_name_cb) == NULL ) {
                     g_queue_push_head(xrf->pre_requisites,
                                       cr->rulename);
                 }
@@ -2041,14 +2046,14 @@ static void led_combination_rules_update_dependents(const gchar *const name)
 {
     GList *glp;
 
-    if (name == NULL) {
+    if( name == NULL ) {
         mce_log(LL_CRIT,
                 "called with name == NULL");
         goto EXIT;
     }
 
-    if ((glp = g_queue_find_custom(combination_rule_xref_list, name,
-                                   led_pattern_find_by_name_cb)) != NULL) {
+    if( (glp = g_queue_find_custom(combination_rule_xref_list, name,
+                                   led_pattern_find_by_name_cb)) != NULL ) {
         combination_rule_struct *xrf = glp->data;
 
         /* Update all combination rules that this pattern influences */
@@ -2077,8 +2082,8 @@ static void led_combination_rules_rethink_state(gpointer name, gpointer data)
 
     (void)data;
 
-    if ((glp = g_queue_find_custom(combination_rule_list,
-                                   name, led_pattern_find_by_name_cb)) == NULL)
+    if( (glp = g_queue_find_custom(combination_rule_list,
+                                   name, led_pattern_find_by_name_cb)) == NULL )
         goto EXIT;
 
     cr = glp->data;
@@ -2086,16 +2091,16 @@ static void led_combination_rules_rethink_state(gpointer name, gpointer data)
     /* If all patterns in the pre_requisite list are enabled,
      * then enable this pattern, else disable it
      */
-    for (i = 0; (tmp = g_queue_peek_nth(cr->pre_requisites, i)) != NULL; i++) {
+    for( i = 0; (tmp = g_queue_peek_nth(cr->pre_requisites, i)) != NULL; i++ ) {
         /* We've got a pattern name; check if that pattern is active */
-        if (((psp = led_lookup_pattern(tmp)) == NULL) ||
-            (psp->active == FALSE)) {
+        if( ((psp = led_lookup_pattern(tmp)) == NULL) ||
+            (psp->active == FALSE) ) {
             enabled = FALSE;
             break;
         }
     }
 
-    if ((psp = led_lookup_pattern(name)) == NULL)
+    if( (psp = led_lookup_pattern(name)) == NULL )
         goto EXIT;
 
     led_pattern_set_active(psp, enabled);
@@ -2250,7 +2255,7 @@ static void led_hybris_disable(void)
  */
 static void led_hybris_set_brightness(gint brightness)
 {
-    if (brightness < -1 || brightness > (gint)maximum_led_brightness) {
+    if( brightness < -1 || brightness > (gint)maximum_led_brightness ) {
         mce_log(LL_WARN, "Invalid brightness value %d", brightness);
         return;
     }
@@ -2283,7 +2288,7 @@ static led_type_t led_backend_type(void)
     static led_type_t led_type = LED_TYPE_UNSET;
 
     /* If we have the LED type already, return it */
-    if (led_type != LED_TYPE_UNSET)
+    if( led_type != LED_TYPE_UNSET )
         goto EXIT;
 
     led_type = LED_TYPE_NONE;
@@ -2310,7 +2315,7 @@ EXIT:
  */
 static void led_backend_program(const pattern_struct *const pattern)
 {
-    switch (led_backend_type()) {
+    switch( led_backend_type() ) {
 #ifdef ENABLE_HYBRIS
     case LED_TYPE_HYBRIS:
         led_hybris_program(pattern);
@@ -2326,7 +2331,7 @@ static void led_backend_program(const pattern_struct *const pattern)
  */
 static void led_backend_disable(void)
 {
-    switch (led_backend_type()) {
+    switch( led_backend_type() ) {
 #ifdef ENABLE_HYBRIS
     case LED_TYPE_HYBRIS:
         led_hybris_disable();
@@ -2351,7 +2356,7 @@ static gboolean led_init_patterns(void)
     gboolean status = TRUE;
 
     /* Type specific pattern configuration */
-    switch (led_backend_type()) {
+    switch( led_backend_type() ) {
 #ifdef ENABLE_HYBRIS
     case LED_TYPE_HYBRIS:
         status = led_hybris_init_patterns();
@@ -2389,11 +2394,11 @@ static pattern_struct *led_lookup_pattern(const gchar *const name)
     pattern_struct *psp = NULL;
     GList *glp;
 
-    if (name == NULL)
+    if( name == NULL )
         goto EXIT;
 
-    if ((glp = g_queue_find_custom(pattern_stack,
-                                   name, led_pattern_find_by_name_cb)) != NULL) {
+    if( (glp = g_queue_find_custom(pattern_stack,
+                                   name, led_pattern_find_by_name_cb)) != NULL ) {
         psp = (pattern_struct *)glp->data;
     }
 
@@ -2410,19 +2415,20 @@ static void led_activate_pattern(const gchar *const name)
 {
     pattern_struct *psp;
 
-    if (name == NULL) {
+    if( name == NULL ) {
         mce_log(LL_CRIT,
                 "called with name == NULL");
         goto EXIT;
     }
 
-    if ((psp = led_lookup_pattern(name)) != NULL) {
+    if( (psp = led_lookup_pattern(name)) != NULL ) {
         if( !psp->active && psp->policy == 6 )
             psp->undecided = TRUE;
         led_pattern_set_active(psp, TRUE);
         led_combination_rules_update_dependents(name);
         led_update_active_pattern();
-    } else {
+    }
+    else {
         mce_log(LL_DEBUG,
                 "Received request to activate "
                 "a non-existing LED pattern '%s'", name);
@@ -2441,11 +2447,12 @@ static void led_deactivate_pattern(const gchar *const name)
 {
     pattern_struct *psp;
 
-    if ((psp = led_lookup_pattern(name)) != NULL) {
+    if( (psp = led_lookup_pattern(name)) != NULL ) {
         led_pattern_set_active(psp, FALSE);
         led_combination_rules_update_dependents(name);
         led_update_active_pattern();
-    } else {
+    }
+    else {
         mce_log(LL_DEBUG,
                 "Received request to deactivate "
                 "a non-existing LED pattern '%s'", name);
@@ -2566,7 +2573,7 @@ const gchar *g_module_check_init(GModule *module)
     combination_rule_list = g_queue_new();
     combination_rule_xref_list = g_queue_new();
 
-    if (led_init_patterns() == FALSE)
+    if( led_init_patterns() == FALSE )
         goto EXIT;
 
     /* Add dbus handlers */
@@ -2612,12 +2619,12 @@ void g_module_unload(GModule *module)
     led_sw_breathing_quit();
 
     /* Don't disable the LED on shutdown/reboot/acting dead */
-    if ((system_state != MCE_SYSTEM_STATE_ACTDEAD) &&
+    if( (system_state != MCE_SYSTEM_STATE_ACTDEAD) &&
         (system_state != MCE_SYSTEM_STATE_SHUTDOWN) &&
-        (system_state != MCE_SYSTEM_STATE_REBOOT)) {
+        (system_state != MCE_SYSTEM_STATE_REBOOT) ) {
         led_set_active_pattern(0);
 
-        switch (led_backend_type()) {
+        switch( led_backend_type() ) {
 #ifdef ENABLE_HYBRIS
         case LED_TYPE_HYBRIS:
             /* The hybris plugin reprograms the led asynchronously
@@ -2632,10 +2639,10 @@ void g_module_unload(GModule *module)
     }
 
     /* Free the pattern stack */
-    if (pattern_stack != NULL) {
+    if( pattern_stack != NULL ) {
         pattern_struct *psp;
 
-        while ((psp = g_queue_pop_head(pattern_stack)) != NULL) {
+        while( (psp = g_queue_pop_head(pattern_stack)) != NULL ) {
             led_pattern_delete(psp);
         }
 
@@ -2644,13 +2651,13 @@ void g_module_unload(GModule *module)
     }
 
     /* Free the combination rule list */
-    if (combination_rule_list != NULL) {
+    if( combination_rule_list != NULL ) {
         combination_rule_struct *cr;
 
-        while ((cr = g_queue_pop_head(combination_rule_list)) != NULL) {
+        while( (cr = g_queue_pop_head(combination_rule_list)) != NULL ) {
             gchar *tmp;
 
-            while ((tmp = g_queue_pop_head(cr->pre_requisites)) != NULL) {
+            while( (tmp = g_queue_pop_head(cr->pre_requisites)) != NULL ) {
                 g_free(tmp);
                 tmp = NULL;
             }
@@ -2665,10 +2672,10 @@ void g_module_unload(GModule *module)
     }
 
     /* Free the combination rule cross reference list */
-    if (combination_rule_xref_list != NULL) {
+    if( combination_rule_xref_list != NULL ) {
         combination_rule_struct *xrf;
 
-        while ((xrf = g_queue_pop_head(combination_rule_xref_list)) != NULL) {
+        while( (xrf = g_queue_pop_head(combination_rule_xref_list)) != NULL ) {
             g_queue_free(xrf->pre_requisites);
             xrf->pre_requisites = NULL;
             g_slice_free(combination_rule_struct, xrf);
