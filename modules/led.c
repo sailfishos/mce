@@ -249,15 +249,24 @@ static void              led_combination_rules_update_dependents     (const gcha
 static void              led_combination_rules_rethink_state         (gpointer name, gpointer data);
 
 static gboolean          led_hybris_init_patterns                    (void);
-static void              led_hybris_set_brightness                   (gint brightness);
 static void              led_hybris_program                          (const pattern_struct *const pattern);
 static void              led_hybris_disable                          (void);
+static void              led_hybris_set_brightness                   (gint brightness);
+static bool              led_hybris_can_breathe                      (void);
+static void              led_hybris_set_eligible                     (const char *name, bool eligible);
+static void              led_hybris_shutdown                         (void);
+static void              led_hybris_quit                             (void);
 
 static led_type_t        led_backend_type                            (void);
+static gboolean          led_backend_init_patterns                           (void);
 static void              led_backend_program                         (const pattern_struct *const pattern);
 static void              led_backend_disable                         (void);
+static void              led_backend_set_brightness                  (gint brightness);
+static bool              led_backend_can_breathe                     (void);
+static void              led_backend_set_eligible                    (const char *name, bool eligible);
+static void              led_backend_shutdown                        (void);
+static void              led_backend_quit                            (void);
 
-static gboolean          led_init_patterns                           (void);
 static pattern_struct   *led_lookup_pattern                          (const gchar *const name);
 static void              led_activate_pattern                        (const gchar *const name);
 static void              led_deactivate_pattern                      (const gchar *const name);
@@ -638,13 +647,10 @@ POSITIVE:
  */
 static void led_pattern_sync_eligible(pattern_struct *self)
 {
-#ifdef ENABLE_HYBRIS
     if( self->eligible_hybris != self->eligible ) {
         self->eligible_hybris = self->eligible;
-        if( led_backend_type() == LED_TYPE_HYBRIS )
-            mce_hybris_indicator_set_active(self->name, self->eligible_hybris);
+        led_backend_set_eligible(self->name, self->eligible_hybris);
     }
-#endif
 }
 
 /** Check if pattern is breathable
@@ -983,17 +989,7 @@ static void led_datapipe_led_brightness_trigger(gconstpointer data)
     mce_log(LL_DEBUG, "led_brightness: %d -> %d",
             prev, led_brightness);
 
-    switch( led_backend_type() ) {
-#ifdef ENABLE_HYBRIS
-    case LED_TYPE_HYBRIS:
-        led_hybris_set_brightness(led_brightness);
-        break;
-#endif
-    case LED_TYPE_UNSET:
-    case LED_TYPE_NONE:
-    default:
-        break;
-    }
+    led_backend_set_brightness(led_brightness);
 
 EXIT:
     return;
@@ -1811,7 +1807,7 @@ static void led_sw_breathing_allow_later(bool enable)
 {
     /* If led backend does not support breathing make sure we do
      * not grab a useless wakelock and block suspend unnecessarily */
-    if( !mce_hybris_indicator_can_breathe() )
+    if( enable && !led_backend_can_breathe() )
         enable = false;
 
     if( allow_sw_breathing_target == enable )
@@ -1819,14 +1815,10 @@ static void led_sw_breathing_allow_later(bool enable)
 
     allow_sw_breathing_target = enable;
 
-#ifdef ENABLE_HYBRIS
-    if( led_backend_type() == LED_TYPE_HYBRIS ) {
-        if( allow_sw_breathing_target )
-            led_sw_breathing_allow_now(true);
-        else if( !allow_sw_breathing_id )
-            allow_sw_breathing_id = g_idle_add(led_sw_breathing_allow_cb, NULL);
-    }
-#endif
+    if( allow_sw_breathing_target )
+        led_sw_breathing_allow_now(true);
+    else if( !allow_sw_breathing_id )
+        allow_sw_breathing_id = g_idle_add(led_sw_breathing_allow_cb, NULL);
 
 EXIT:
     return;
@@ -1845,6 +1837,11 @@ static void led_sw_breathing_allow_now(bool enable)
 
     if( allow_sw_breathing_id )
         g_source_remove(allow_sw_breathing_id), allow_sw_breathing_id = 0;
+
+    /* While calls with enable=true are expected to be made only from
+     * led_sw_breathing_allow_later(), sanitize input just in case. */
+    if( enable && !led_backend_can_breathe() )
+        enable = false;
 
     if( allow_sw_breathing_active != enable ) {
         allow_sw_breathing_active = allow_sw_breathing_target = enable;
@@ -1914,7 +1911,7 @@ static gboolean led_combination_rules_init(void)
     gsize length;
     gint i;
 
-    /* Get the list of valid LED patttern combination rules */
+    /* Get the list of valid LED pattern combination rules */
     crlist = mce_conf_get_string_list(MCE_CONF_LED_GROUP,
                                       MCE_CONF_LED_COMBINATION_RULES,
                                       &length);
@@ -2222,23 +2219,47 @@ static void led_hybris_disable(void)
  */
 static void led_hybris_set_brightness(gint brightness)
 {
-    if( brightness < -1 || brightness > (gint)maximum_led_brightness ) {
-        mce_log(LL_WARN, "Invalid brightness value %d", brightness);
-        return;
-    }
-
-    if( active_brightness == brightness )
-        return;
-
-    if( brightness != -1 )
-        active_brightness = brightness;
-
-    mce_log(LL_DEBUG, "Brightness set to %d", active_brightness);
-
     /* Scale from [1...100%] to [1...255] range */
     brightness = mce_xlat_int(1,maximum_led_brightness, 1,255, brightness);
     mce_hybris_indicator_set_brightness(brightness);
 }
+
+/** Query whether hybris plugin can sw breathe LEDs
+ *
+ * @return true if sw breathing is possible, false otherwise
+ */
+static bool led_hybris_can_breathe(void)
+{
+    return mce_hybris_indicator_can_breathe();
+}
+
+/** Report pattern eligibility to hybris plugin
+ *
+ * @param name     Pattern name
+ * @param eligible Activation eligibility state
+ */
+static void led_hybris_set_eligible(const char *name, bool eligible)
+{
+    mce_hybris_indicator_set_active(name, eligible);
+}
+
+/** Notify hybris plugin about imminent mce termination
+ */
+static void led_hybris_shutdown(void)
+{
+    mce_hybris_indicator_shutdown();
+}
+
+/** Instruct hybris plugin to cease all activity
+ */
+static void led_hybris_quit(void)
+{
+    /* The hybris plugin reprograms the led asynchronously
+     * after some delay. In this case we want to block
+     * until the led is actually turned off. */
+    mce_hybris_indicator_quit();
+}
+
 #endif /* ENABLE_HYBRIS */
 
 /* ========================================================================= *
@@ -2309,16 +2330,45 @@ static void led_backend_disable(void)
     }
 }
 
-/* ========================================================================= *
- * LED_MAIN
- * ========================================================================= */
+/**
+ * Set LED brightness
+ *
+ * @param brightness The brightness of the LED
+ *                   (0 - maximum_led_brightness),
+ *                   or -1 to reset brightness when the LED has been disabled
+ */
+static void led_backend_set_brightness(gint brightness)
+{
+    if( brightness < -1 || brightness > (gint)maximum_led_brightness ) {
+        mce_log(LL_WARN, "Invalid brightness value %d", brightness);
+        return;
+    }
+
+    if( active_brightness == brightness )
+        return;
+
+    if( brightness != -1 )
+        active_brightness = brightness;
+
+    mce_log(LL_DEBUG, "Brightness set to %d", active_brightness);
+
+    switch( led_backend_type() ) {
+#ifdef ENABLE_HYBRIS
+    case LED_TYPE_HYBRIS:
+        led_hybris_set_brightness(brightness);
+        break;
+#endif
+    default:
+        break;
+    }
+}
 
 /**
  * Init patterns for the LED
  *
  * @return TRUE on success, FALSE on failure
  */
-static gboolean led_init_patterns(void)
+static gboolean led_backend_init_patterns(void)
 {
     gboolean status = TRUE;
 
@@ -2349,6 +2399,79 @@ static gboolean led_init_patterns(void)
 
     return status;
 }
+
+/** Query whether backend can sw breathe LEDs
+ *
+ * @return true if sw breathing is possible, false otherwise
+ */
+static bool led_backend_can_breathe(void)
+{
+    bool can_breathe = false;
+
+    switch( led_backend_type() ) {
+#ifdef ENABLE_HYBRIS
+    case LED_TYPE_HYBRIS:
+        can_breathe = led_hybris_can_breathe();
+        break;
+#endif
+    default:
+        break;
+    }
+
+    return can_breathe;
+}
+
+/** Report pattern eligibility to backend
+ *
+ * @param name     Pattern name
+ * @param eligible Activation eligibility state
+ */
+static void led_backend_set_eligible(const char *name, bool eligible)
+{
+    switch( led_backend_type() ) {
+#ifdef ENABLE_HYBRIS
+    case LED_TYPE_HYBRIS:
+        led_hybris_set_eligible(name, eligible);
+        break;
+#endif
+    default:
+        break;
+    }
+}
+
+/** Notify backend about imminent mce termination
+ */
+static void led_backend_shutdown(void)
+{
+    switch( led_backend_type() ) {
+#ifdef ENABLE_HYBRIS
+    case LED_TYPE_HYBRIS:
+        led_hybris_shutdown();
+        break;
+#endif
+    default:
+        break;
+    }
+}
+
+/** Instruct backend to cease all activity
+ */
+static void led_backend_quit(void)
+{
+    switch( led_backend_type() ) {
+#ifdef ENABLE_HYBRIS
+    case LED_TYPE_HYBRIS:
+        led_hybris_quit();
+        break;
+#endif
+    default:
+        break;
+    }
+}
+
+/* ========================================================================= *
+ * LED_MAIN
+ * ========================================================================= */
 
 /**
  * Find the pattern struct for a pattern
@@ -2540,7 +2663,7 @@ const gchar *g_module_check_init(GModule *module)
     combination_rule_list = g_queue_new();
     combination_rule_xref_list = g_queue_new();
 
-    if( !led_init_patterns() )
+    if( !led_backend_init_patterns() )
         goto EXIT;
 
     /* Add dbus handlers */
@@ -2576,11 +2699,8 @@ void g_module_unload(GModule *module)
     /* Remove triggers/filters from datapipes */
     led_datapipe_quit();
 
-    /* Notify hybris plugin that we are about to exit */
-#ifdef ENABLE_HYBRIS
-    if( led_backend_type() == LED_TYPE_HYBRIS )
-        mce_hybris_indicator_shutdown();
-#endif
+    /* Notify backend that we are about to exit */
+    led_backend_shutdown();
 
     /* Remove breathing timers and wakelocks */
     led_sw_breathing_quit();
@@ -2589,20 +2709,8 @@ void g_module_unload(GModule *module)
     if( (system_state != MCE_SYSTEM_STATE_ACTDEAD) &&
         (system_state != MCE_SYSTEM_STATE_SHUTDOWN) &&
         (system_state != MCE_SYSTEM_STATE_REBOOT) ) {
-        led_set_active_pattern(0);
-
-        switch( led_backend_type() ) {
-#ifdef ENABLE_HYBRIS
-        case LED_TYPE_HYBRIS:
-            /* The hybris plugin reprograms the led asynchronously
-             * after some delay. In this case we want to block
-             * until the led is actually turned off. */
-            mce_hybris_indicator_quit();
-            break;
-#endif
-        default:
-            break;
-        }
+        led_set_active_pattern(NULL);
+        led_backend_quit();
     }
 
     /* Free the pattern stack */
