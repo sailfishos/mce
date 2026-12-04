@@ -1,3 +1,15 @@
+mce (1.122.7) precise; urgency=low
+
+  * [leds] Drop dead code. JB#66250
+  * [leds] Rename functions. JB#66250
+  * [leds] Group functions by type. JB#66250
+  * [leds] Use spaces for indentation. JB#66250
+  * [leds] Align whitespace with other mce sources. JB#66250
+  * [leds] Avoid redundant comparisons. JB#66250
+  * [leds] Fix backend abstraction leaks. Fixes JB#66250
+
+ -- Simo Piiroinen <simo.piiroinen@jolla.com>  Fri, 04 Dec 2026 10:55:54 +0200
+
 mce (1.122.6) precise; urgency=low
 
   * [keypad] Act on initial backlight state evaluation. JB#66005
