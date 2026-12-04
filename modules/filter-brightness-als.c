@@ -227,6 +227,7 @@ static gpointer fba_datapipe_light_sensor_poll_request_filter(gpointer data);
 static void     fba_datapipe_display_state_curr_trigger (gconstpointer data);
 static void     fba_datapipe_display_state_next_trigger (gconstpointer data);
 static void     fba_datapipe_led_enabled_trigger        (gconstpointer data);
+static void     fba_datapipe_light_sensor_available_trigger(gconstpointer data);
 static void     fba_datapipe_light_sensor_active_trigger(gconstpointer data);
 
 static void     fba_datapipe_execute_brightness_change  (void);
@@ -1426,6 +1427,9 @@ static bool fba_light_sensor_polling = false;
 /** Cached led_enabled state */
 static bool fba_led_enabled = false;
 
+/** Cached light_sensor_available state */
+static bool fba_light_sensor_available = false;
+
 /** Cached light_sensor_active state */
 static bool fba_light_sensor_active = false;
 
@@ -1545,6 +1549,10 @@ fba_datapipe_key_backlight_brightness_filter(gpointer data)
 
     if( !fba_setting_als_enabled || !fba_setting_keypad_autobrightness ) {
         /* Sensor / autobrightness feature disabled -> backlight on */
+        fba_saved_key_backlight_scale = scale;
+    }
+    else if( !fba_light_sensor_available ) {
+        /* Sensor not available / supported -> Backlight on */
         fba_saved_key_backlight_scale = scale;
     }
     else if( !fba_light_sensor_active ) {
@@ -1691,6 +1699,27 @@ EXIT:
     return;
 }
 
+/** Notification callback for light_sensor_available_pipe
+ *
+ * @param data  boolean value as void pointer
+ */
+static void fba_datapipe_light_sensor_available_trigger(gconstpointer data)
+{
+    bool prev = fba_light_sensor_available;
+
+    fba_light_sensor_available = GPOINTER_TO_UINT(data);
+
+    if( fba_light_sensor_available == prev )
+        goto EXIT;
+
+    mce_log(LL_DEBUG, "light_sensor_available = %s -> %s", bool_repr(prev), bool_repr(fba_light_sensor_available));
+
+    fba_status_rethink();
+
+EXIT:
+    return;
+}
+
 /** Notification callback for light_sensor_active_pipe
  *
  * @param data  boolean value as void pointer
@@ -1763,6 +1792,10 @@ static datapipe_handler_t fba_datapipe_handlers[] =
     {
         .datapipe  = &led_enabled_pipe,
         .output_cb = fba_datapipe_led_enabled_trigger,
+    },
+    {
+        .datapipe  = &light_sensor_available_pipe,
+        .output_cb = fba_datapipe_light_sensor_available_trigger,
     },
     {
         .datapipe  = &light_sensor_active_pipe,

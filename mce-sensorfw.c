@@ -729,6 +729,9 @@ struct sfw_backend_t
     /** D-Bus method name for querying the initial sensor value */
     const char   *be_value_method;
 
+    /** Datapipe for: availability state reporting */
+    datapipe_t   *be_available_datapipe;
+
     /** Datapipe for: activation state reporting */
     datapipe_t   *be_active_datapipe;
 };
@@ -2671,14 +2674,15 @@ static const sfw_backend_t sfw_backend_lut[SFW_SENSOR_ID_COUNT] =
         .be_value_method     = SFW_SENSOR_METHOD_READ_PS,
     },
     [SFW_SENSOR_ID_ALS] = {
-        .be_sensor_name      = SFW_SENSOR_NAME_ALS,
-        .be_sensor_object    = 0,
-        .be_sensor_interface = SFW_SENSOR_INTERFACE_ALS,
-        .be_sample_size      = sizeof(sfw_sample_als_t),
-        .be_value_cb         = sfw_backend_als_value_cb,
-        .be_sample_cb        = sfw_backend_als_sample_cb,
-        .be_value_method     = SFW_SENSOR_METHOD_READ_ALS,
-        .be_active_datapipe  = &light_sensor_active_pipe,
+        .be_sensor_name        = SFW_SENSOR_NAME_ALS,
+        .be_sensor_object      = 0,
+        .be_sensor_interface   = SFW_SENSOR_INTERFACE_ALS,
+        .be_sample_size        = sizeof(sfw_sample_als_t),
+        .be_value_cb           = sfw_backend_als_value_cb,
+        .be_sample_cb          = sfw_backend_als_sample_cb,
+        .be_value_method       = SFW_SENSOR_METHOD_READ_ALS,
+        .be_available_datapipe = &light_sensor_available_pipe,
+        .be_active_datapipe    = &light_sensor_active_pipe,
     },
     [SFW_SENSOR_ID_ORIENT] = {
         .be_sensor_name      = SFW_SENSOR_NAME_ORIENT,
@@ -4550,6 +4554,10 @@ sfw_plugin_trans(sfw_plugin_t *self, sfw_plugin_state_t state)
     default:
         break;
     }
+
+    if( self->plg_backend->be_available_datapipe )
+        datapipe_exec_full(self->plg_backend->be_available_datapipe,
+                           GINT_TO_POINTER(self->plg_state == PLUGIN_LOADED));
 
 EXIT:
     return;
