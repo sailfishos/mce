@@ -1,3 +1,12 @@
+mce (1.122.6) precise; urgency=low
+
+  * [keypad] Act on initial backlight state evaluation. JB#66005
+  * [keypad] Add extra delay for initial backlight state chance. JB#66005
+  * [sensors] Provide light sensor availability via a datapipe. JB#66005
+  * [als] Special handling for ALS not available. Fixes JB#66005
+
+ -- Simo Piiroinen <simo.piiroinen@jolla.com>  Fri, 04 Dec 2026 10:06:46 +0200
+
 mce (1.122.5) precise; urgency=low
 
   * [keypad] Debounce backlight hw brightness changes. Fixes JB#66213
