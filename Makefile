@@ -618,9 +618,9 @@ NORMALIZE_USES_SPC =\
 	modetransition.h\
 	modules/alarm.c\
 	modules/audiorouting.c\
-	modules/battery-upower.c\
 	modules/battery-statefs.c\
 	modules/battery-udev.c\
+	modules/battery-upower.c\
 	modules/bluetooth.c\
 	modules/buttonbacklight.c\
 	modules/callstate.c\
@@ -636,10 +636,12 @@ NORMALIZE_USES_SPC =\
 	modules/filter-brightness-als.c\
 	modules/filter-brightness-als.h\
 	modules/fingerprint.c\
-	modules/keypad.c\
-	modules/keypad.h\
 	modules/inactivity.c\
 	modules/inactivity.h\
+	modules/keypad.c\
+	modules/keypad.h\
+	modules/led.c\
+	modules/led.h\
 	modules/memnotify.c\
 	modules/memnotify.h\
 	modules/mempressure.c\
@@ -687,8 +689,6 @@ NORMALIZE_USES_TAB =\
 	modetransition.c\
 	modules/battery-bme.c\
 	modules/camera.c\
-	modules/led.c\
-	modules/led.h\
 	modules/powersavemode.c\
 	modules/radiostates.c\
 	systemui/tklock-dbus-names.h\
