@@ -32,17 +32,15 @@
 #include <glob.h>
 
 /** Pointer to the keyfile structure where config values are read from */
-static gpointer keyfile = NULL;
+static GKeyFile *mce_conf_cached_keyfile = NULL;
 
 /** Internal helper for insuring valid keyfile pointer is available
  *
- * @param keyfilepointer custom key file, or NULL to use the default one
- *
  * @returns non-null keyfile pointer, or aborts
  */
-static gpointer mce_conf_get_keyfile(void)
+static GKeyFile *mce_conf_get_keyfile(void)
 {
-	if( !keyfile ) {
+	if( !mce_conf_cached_keyfile ) {
 		/* Earlier it was possible to have mce running with NULL
 		 * keyfile. Now the only reasons that might happen are:
 		 *   1) mce_conf_init() was not called yet
@@ -53,7 +51,7 @@ static gpointer mce_conf_get_keyfile(void)
 			"properly initializing it");
 		mce_abort();
 	}
-	return keyfile;
+	return mce_conf_cached_keyfile;
 }
 
 /** Check if configuration group is available
@@ -64,8 +62,8 @@ static gpointer mce_conf_get_keyfile(void)
  */
 gboolean mce_conf_has_group(const gchar *group)
 {
-	gpointer keyfileptr = mce_conf_get_keyfile();
-	return g_key_file_has_group(keyfileptr, group);
+	GKeyFile *keyfile = mce_conf_get_keyfile();
+	return g_key_file_has_group(keyfile, group);
 }
 
 /** Check if configuration key is available
@@ -77,9 +75,9 @@ gboolean mce_conf_has_group(const gchar *group)
  */
 gboolean mce_conf_has_key(const gchar *group, const gchar *key)
 {
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 	GError *error = NULL;
-	gboolean res = g_key_file_has_key(keyfileptr, group, key, &error);
+	gboolean res = g_key_file_has_key(keyfile, group, key, &error);
 	g_clear_error(&error);
 	return res;
 }
@@ -90,7 +88,6 @@ gboolean mce_conf_has_key(const gchar *group, const gchar *key)
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param defaultval The default value to use if the key isn't set
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, the default value on failure
  */
 gboolean mce_conf_get_bool(const gchar *group, const gchar *key,
@@ -99,9 +96,9 @@ gboolean mce_conf_get_bool(const gchar *group, const gchar *key,
 	gboolean tmp = FALSE;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_boolean(keyfileptr, group, key, &error);
+	tmp = g_key_file_get_boolean(keyfile, group, key, &error);
 
 	if (error != NULL) {
 		mce_log(LL_DEBUG,
@@ -122,7 +119,6 @@ gboolean mce_conf_get_bool(const gchar *group, const gchar *key,
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param defaultval The default value to use if the key isn't set
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, the default value on failure
  */
 gint mce_conf_get_int(const gchar *group, const gchar *key,
@@ -131,9 +127,9 @@ gint mce_conf_get_int(const gchar *group, const gchar *key,
 	gint tmp = -1;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_integer(keyfileptr, group, key, &error);
+	tmp = g_key_file_get_integer(keyfile, group, key, &error);
 
 	if (error != NULL) {
 		mce_log(LL_DEBUG,
@@ -154,7 +150,6 @@ gint mce_conf_get_int(const gchar *group, const gchar *key,
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param length The length of the list, or NULL if not needed
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, NULL on failure
  */
 gint *mce_conf_get_int_list(const gchar *group, const gchar *key,
@@ -163,9 +158,9 @@ gint *mce_conf_get_int_list(const gchar *group, const gchar *key,
 	gint *tmp = NULL;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_integer_list(keyfileptr, group, key,
+	tmp = g_key_file_get_integer_list(keyfile, group, key,
 					  length, &error);
 
 	if (error != NULL) {
@@ -187,7 +182,6 @@ gint *mce_conf_get_int_list(const gchar *group, const gchar *key,
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param defaultval The default value to use if the key isn't set
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, the default value on failure
  */
 gchar *mce_conf_get_string(const gchar *group, const gchar *key,
@@ -196,9 +190,9 @@ gchar *mce_conf_get_string(const gchar *group, const gchar *key,
 	gchar *tmp = NULL;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_string(keyfileptr, group, key, &error);
+	tmp = g_key_file_get_string(keyfile, group, key, &error);
 
 	if (error != NULL) {
 		mce_log(LL_DEBUG,
@@ -223,7 +217,6 @@ gchar *mce_conf_get_string(const gchar *group, const gchar *key,
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param length The length of the list, or NULL if not needed
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, NULL on failure
  */
 gchar **mce_conf_get_string_list(const gchar *group, const gchar *key,
@@ -232,9 +225,9 @@ gchar **mce_conf_get_string_list(const gchar *group, const gchar *key,
 	gchar **tmp = NULL;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_string_list(keyfileptr, group, key,
+	tmp = g_key_file_get_string_list(keyfile, group, key,
 					 length, &error);
 
 	if (error != NULL) {
@@ -294,9 +287,9 @@ gchar **mce_conf_get_keys(const gchar *group, gsize *length)
 	gchar **tmp = NULL;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_keys(keyfileptr, group, length, &error);
+	tmp = g_key_file_get_keys(keyfile, group, length, &error);
 
 	if (error != NULL) {
 		mce_log(LL_WARN,
@@ -508,7 +501,7 @@ EXIT:
  * XXX: If this is made case insensitive,
  *      we could search for "* touchscreen" instead
  */
-static const gchar *const touch_builtin[] = {
+static const gchar *const mce_conf_builtin_touch_devices[] = {
 	/** Input layer name for the Atmel mXT touchscreen */
 	"Atmel mXT Touchscreen",
 
@@ -531,7 +524,7 @@ static const gchar *const touch_builtin[] = {
 /**
  * List of drivers that provide keyboard events
  */
-static const gchar *const keybd_builtin[] = {
+static const gchar *const mce_conf_builtin_keybd_devices[] = {
 	/** Input layer name for the TWL4030 keyboard/keypad */
 	"TWL4030 Keypad",
 
@@ -599,7 +592,7 @@ static const gchar *const keybd_builtin[] = {
 /**
  * List of drivers that we should not monitor
  */
-static const gchar *const black_builtin[] = {
+static const gchar *const mce_conf_builtin_blacklisted_devices[] = {
 	/** Input layer name for the AMI305 magnetometer */
 	"ami305 magnetometer",
 
@@ -638,13 +631,13 @@ static const gchar *const black_builtin[] = {
 };
 
 /** List of touchscreen event devices obtained from ini files */
-static gchar **touch_cached = NULL;
+static gchar **mce_conf_cached_touch_devices = NULL;
 
 /** List of keyboard event devices obtained from ini files */
-static gchar **keybd_cached = NULL;
+static gchar **mce_conf_cached_keybd_devices = NULL;
 
 /** List of blacklisted event devices obtained from ini files */
-static gchar **black_cached = NULL;
+static gchar **mce_conf_cached_blacklisted_devices = NULL;
 
 /**
  * Init function for the mce-conf component
@@ -655,23 +648,23 @@ gboolean mce_conf_init(void)
 {
 	gboolean status = FALSE;
 
-	if( !(keyfile = mce_conf_read_ini_files()) )
+	if( !(mce_conf_cached_keyfile = mce_conf_read_ini_files()) )
 		goto EXIT;
 
-	touch_cached = g_key_file_get_string_list(keyfile,
-						  "evdev",
-						  "touch",
-						  0, 0);
+	mce_conf_cached_touch_devices = g_key_file_get_string_list(mce_conf_cached_keyfile,
+								   "evdev",
+								   "touch",
+								   0, 0);
 
-	keybd_cached = g_key_file_get_string_list(keyfile,
-						  "evdev",
-						  "keybd",
-						  0, 0);
+	mce_conf_cached_keybd_devices = g_key_file_get_string_list(mce_conf_cached_keyfile,
+								   "evdev",
+								   "keybd",
+								   0, 0);
 
-	black_cached = g_key_file_get_string_list(keyfile,
-						  "evdev",
-						  "black",
-						  0, 0);
+	mce_conf_cached_blacklisted_devices = g_key_file_get_string_list(mce_conf_cached_keyfile,
+									 "evdev",
+									 "black",
+									 0, 0);
 	status = TRUE;
 
 EXIT:
@@ -683,26 +676,27 @@ EXIT:
  */
 void mce_conf_exit(void)
 {
-	g_strfreev(touch_cached), touch_cached = 0;
-	g_strfreev(keybd_cached), keybd_cached = 0;
-	g_strfreev(black_cached), black_cached = 0;
+	g_strfreev(mce_conf_cached_touch_devices), mce_conf_cached_touch_devices = NULL;
+	g_strfreev(mce_conf_cached_keybd_devices), mce_conf_cached_keybd_devices = NULL;
+	g_strfreev(mce_conf_cached_blacklisted_devices), mce_conf_cached_blacklisted_devices = NULL;
 
-	if( keyfile ) g_key_file_free(keyfile), keyfile = 0;
+	if( mce_conf_cached_keyfile )
+		g_key_file_free(mce_conf_cached_keyfile), mce_conf_cached_keyfile = NULL;
 
 	return;
 }
 
 const gchar * const *mce_conf_get_touchscreen_event_drivers(void)
 {
-	return (const gchar*const*)touch_cached ?: touch_builtin;
+	return (const gchar*const*)mce_conf_cached_touch_devices ?: mce_conf_builtin_touch_devices;
 }
 
 const gchar * const *mce_conf_get_keyboard_event_drivers(void)
 {
-	return (const gchar*const*)keybd_cached ?: keybd_builtin;
+	return (const gchar*const*)mce_conf_cached_keybd_devices ?: mce_conf_builtin_keybd_devices;
 }
 
 const gchar * const *mce_conf_get_blacklisted_event_drivers(void)
 {
-	return (const gchar*const*)black_cached ?: black_builtin;
+	return (const gchar*const*)mce_conf_cached_blacklisted_devices ?: mce_conf_builtin_blacklisted_devices;
 }
