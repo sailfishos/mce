@@ -519,6 +519,287 @@ static int mce_conf_glob_error_cb(const char *path, int err)
 	return 0;
 }
 
+/* Property names used for array of values in [LEDPatternHybris] section */
+static const char * const hybris_led_property_names[] = {
+	MCE_CONF_LED_PATTERN_PRIORITY,
+	MCE_CONF_LED_PATTERN_SCREEN_ON,
+	MCE_CONF_LED_PATTERN_TIMEOUT,
+	MCE_CONF_LED_PATTERN_ON_PERIOD,
+	MCE_CONF_LED_PATTERN_OFF_PERIOD,
+	MCE_CONF_LED_PATTERN_RGB24,
+	NULL
+};
+
+/* Property names used for values in special sections */
+static const struct {
+	const char *key;   // Property name in new config
+	const char *group; // Group name in old config
+} hybris_led_property_mapping[] = {
+	{ MCE_CONF_LED_PATTERN_BREATHING_OVERRIDE, MCE_CONF_LED_PATTERN_BREATHING_GROUP },
+	{ MCE_CONF_LED_PATTERN_AW91XXX_BYTECODE,   MCE_CONF_LED_PATTERN_AW91XXX_GROUP   },
+};
+
+/** Check if name matches requirements for led pattern name
+ *
+ * @param name  String to check
+ *
+ * @return true if name is valid led pattern name, false otherwise
+ */
+static bool mce_conf_is_led_pattern_name(const char *name)
+{
+	return name && g_str_has_prefix(name, MCE_CONF_LED_PATTERN_GROUP_PREFIX);
+}
+
+/** Migrate value from one keyfile object to another
+ *
+ * @param dst_ini  Destination keyfile object
+ * @param dst_grp  Destination group name
+ * @param dst_key  Destination key name
+ * @param src_ini  Source keyfile object
+ * @param src_grp  Source group name
+ * @param src_key  Source key name
+ */
+static void mce_conf_migrate_value(GKeyFile *dst_ini, const char *dst_grp, const char *dst_key,
+				   GKeyFile *src_ini, const char *src_grp, const char *src_key)
+{
+	gchar *new_value = g_key_file_get_string(src_ini, src_grp, src_key, NULL);
+	if( new_value ) {
+		if( mce_log_p(LL_DEBUG) ) {
+			gchar *old_value = g_key_file_get_string(dst_ini, dst_grp, dst_key, NULL);
+			if( old_value && g_strcmp0(old_value, new_value) )
+				mce_log(LL_DEBUG, "[%s] %s: %s -> %s", dst_grp, dst_key, old_value, new_value);
+			g_free(old_value);
+		}
+
+		g_key_file_set_string(dst_ini, dst_grp, dst_key, new_value);
+		g_free(new_value);
+	}
+}
+
+/** Migrate LED pattern properties from array of values / pattern in [LEDPatternHybris]
+ *
+ * @param work  Keyfile object to migrate to
+ * @param ini   Keyfile object to migrate from
+ */
+static void mce_conf_import_hybris_led_section(GKeyFile *work, GKeyFile *ini)
+{
+	const char *group = MCE_CONF_LED_PATTERN_HYBRIS_GROUP;
+
+	gsize   pattern_cnt = 0;
+	gchar **pattern_arr = g_key_file_get_keys(ini, group, &pattern_cnt, NULL);
+
+	for( gsize p = 0; p < pattern_cnt; ++p ) {
+		const gchar *pattern = pattern_arr[p];
+
+		if( !mce_conf_is_led_pattern_name(pattern) ) {
+		    mce_log(LL_WARN, "[%s] %s: invalid LED pattern name", group, pattern);
+		    g_key_file_remove_key(ini, group, pattern, NULL);
+		    continue;
+		}
+
+		gsize   value_cnt = 0;
+		gchar **value_arr = g_key_file_get_string_list(ini, group, pattern, &value_cnt, NULL);
+
+		for( gsize v = 0; v < value_cnt && hybris_led_property_names[v]; ++v )
+			g_key_file_set_string(work, pattern, hybris_led_property_names[v], value_arr[v]);
+
+		// Normalize original value to avoid diagnostic noise from false positive changes
+		g_key_file_set_string_list(ini, group, pattern, (const gchar * const *)value_arr, value_cnt);
+
+		g_strfreev(value_arr);
+	}
+
+	g_strfreev(pattern_arr);
+}
+
+/** Migrate LED pattern properties from array of value / pattern in special groups
+ *
+ * @param work  Keyfile object to migrate to
+ * @param ini   Keyfile object to migrate from
+ */
+static void mce_conf_import_hybris_led_values(GKeyFile *work, GKeyFile *ini)
+{
+	for( gsize j = 0; j < G_N_ELEMENTS(hybris_led_property_mapping); ++j ) {
+		const gchar *key   = hybris_led_property_mapping[j].key;
+		const gchar *group = hybris_led_property_mapping[j].group;
+
+		gsize   pattern_cnt = 0;
+		gchar **pattern_arr = g_key_file_get_keys(ini, group, &pattern_cnt, NULL);
+
+		for( gsize p = 0; p < pattern_cnt; ++p ) {
+		    const gchar *pattern = pattern_arr[p];
+
+		    if( !mce_conf_is_led_pattern_name(pattern) ) {
+			mce_log(LL_WARN, "[%s] %s: invalid LED pattern name", group, pattern);
+			g_key_file_remove_key(ini, group, pattern, NULL);
+			continue;
+		    }
+
+		    mce_conf_migrate_value(work, pattern, key, ini, group, pattern);
+		}
+
+		g_strfreev(pattern_arr);
+	}
+}
+
+/** Migrate older "hybris" format LED pattern configuration data
+ *
+ * @param work  Keyfile object to migrate to
+ * @param ini   Keyfile object to migrate from
+ */
+static void mce_conf_import_hybris_led_properties(GKeyFile *work, GKeyFile *ini)
+{
+	mce_conf_import_hybris_led_section(work, ini);
+	mce_conf_import_hybris_led_values(work, ini);
+}
+
+/** Import LED pattern properties in group / pattern format
+ *
+ * @param work  Keyfile object to import to
+ * @param ini   Keyfile object to import from
+ */
+static void mce_conf_import_led_properties(GKeyFile *work, GKeyFile *ini)
+{
+	gsize   group_cnt = 0;
+	gchar **group_arr = g_key_file_get_groups(ini, &group_cnt);
+
+	for( size_t g = 0; group_arr && group_arr[g]; ++g ) {
+		const gchar *group = group_arr[g];
+
+		if( !mce_conf_is_led_pattern_name(group) )
+			continue;
+
+		gsize   key_cnt = 0;
+		gchar **key_arr = g_key_file_get_keys(ini, group, &key_cnt, NULL);
+
+		for( gsize k = 0; k < key_cnt; ++k )
+			mce_conf_migrate_value(work, group, key_arr[k], ini, group, key_arr[k]);
+
+		g_strfreev(key_arr);
+	}
+	g_strfreev(group_arr);
+}
+
+/** Update older "hybris" format LED pattern configuration data
+ *
+ * @param work  Keyfile object to update
+ */
+static void mce_conf_update_hybris_led_properties(GKeyFile *work)
+{
+	gsize   group_cnt = 0;
+	gchar **groups  = g_key_file_get_groups(work, &group_cnt);
+
+	for( size_t g = 0; g < group_cnt; ++g ) {
+		const gchar *pattern = groups[g];
+
+		if( !mce_conf_is_led_pattern_name(pattern) )
+			continue;
+
+		for( gsize j = 0; j < G_N_ELEMENTS(hybris_led_property_mapping); ++j ) {
+			const gchar *key   = hybris_led_property_mapping[j].key;
+			const gchar *group = hybris_led_property_mapping[j].group;
+
+			mce_conf_migrate_value(work, group, pattern, work, pattern, key);
+		}
+
+		gchar *value_arr[G_N_ELEMENTS(hybris_led_property_names)] = {};
+
+		gsize value_cnt = 0;
+		for( gsize v = 0; hybris_led_property_names[v]; ++v ) {
+			gchar *value = g_key_file_get_string(work, pattern, hybris_led_property_names[v], NULL);
+
+			value_arr[value_cnt++] = value ?: g_strdup("");
+		}
+		value_arr[value_cnt] = NULL;
+
+		g_key_file_set_string_list(work, MCE_CONF_LED_PATTERN_HYBRIS_GROUP, pattern,
+					   (const gchar * const *)value_arr, value_cnt);
+
+		for( gsize v = 0; v < value_cnt; ++v )
+			g_free(value_arr[v]);
+	}
+
+	g_strfreev(groups);
+}
+
+/** Combine old and new style led pattern configuration data
+ *
+ * As an example
+ *
+ * Base configuration in old format:
+ *
+ *   [LEDPatternHybris]
+ *   PatternPowerOn=10;3;0;500;500;ff0000
+ *
+ *   [LEDPatternBreathingOverride]
+ *   PatternPowerOn=true
+ *
+ * And override in new format:
+ *
+ *   [PatternPowerOn]
+ *   Priority=7
+ *   BreathingOverride=false
+ *
+ * Gets combined into:
+ *
+ *   [PatternPowerOn]
+ *   Priority=7
+ *   ScreenOn=3
+ *   Timeout=0
+ *   OnPeriod=500
+ *   OffPeriod=500
+ *   RGB24=ff0000
+ *   BreathingOverride=false
+ *
+ * And converted back to old format too:
+ *
+ *   [LEDPatternHybris]
+ *   PatternPowerOn=7;3;0;500;500;ff0000
+ *
+ *   [LEDPatternBreathingOverride]
+ *   PatternPowerOn=false
+ *
+ * So that we have more degrees of freedom when writing configuration
+ * files without requiring changes to code that is using these values.
+ *
+ * @param ini  Keyfile object
+ */
+static void mce_conf_migrate_led_patterns(GKeyFile *ini)
+{
+
+	GKeyFile *work = g_key_file_new();
+
+	// Initialize from old-style properties
+	mce_conf_import_hybris_led_properties(work, ini);
+
+	// Override using new-style properties
+	mce_conf_import_led_properties(work, ini);
+
+	// Make the result old-style compliant
+	// (so that code using these does not need to be changed)
+	mce_conf_update_hybris_led_properties(work);
+
+	// And copy back to actual data set
+	gsize   group_cnt = 0;
+	gchar **group_arr = g_key_file_get_groups(work, &group_cnt);
+
+	for( size_t g = 0; g < group_cnt; ++g ) {
+		const gchar  *group = group_arr[g];
+
+		gsize   key_cnt = 0;
+		gchar **key_arr = g_key_file_get_keys(work, group, &key_cnt, NULL);
+
+		for( gsize k = 0; k < key_cnt; ++k )
+			mce_conf_migrate_value(ini, group, key_arr[k], work, group, key_arr[k]);
+
+		g_strfreev(key_arr);
+	}
+
+	g_strfreev(group_arr);
+
+	g_key_file_free(work);
+}
+
 /** Process config data from /etc/mce/mce.d/xxx.ini files
  */
 static GKeyFile *mce_conf_read_ini_files(void)
@@ -526,9 +807,7 @@ static GKeyFile *mce_conf_read_ini_files(void)
 	static const char pattern[] = MCE_CONF_DIR"/[0-9][0-9]*.ini";
 
 	GKeyFile *ini = g_key_file_new();
-	glob_t    gb;
-
-	memset(&gb, 0, sizeof gb);
+	glob_t    gb  = {};
 
 	if( glob(pattern, 0, mce_conf_glob_error_cb, &gb) != 0 ) {
 		mce_log(LL_WARN, "no mce configuration ini-files found");
@@ -551,6 +830,8 @@ static GKeyFile *mce_conf_read_ini_files(void)
 		g_clear_error(&err);
 		g_key_file_free(tmp);
 	}
+
+	mce_conf_migrate_led_patterns(ini);
 
 EXIT:
 	globfree(&gb);

@@ -2162,6 +2162,26 @@ EXIT:
 
 #ifdef ENABLE_HYBRIS
 
+static int led_hybris_parse_int(const char *name, const char *prop, const char *value, int base, bool *reject)
+{
+    if( value && *value ) {
+        errno = 0;
+
+        char *end = NULL;
+        long  res = strtol(value, &end, base);
+        int   ret = (int)res;
+
+        if( errno == 0 && end && end != value && *end == 0 && ret == res )
+            return ret;
+    }
+
+    mce_log(LL_WARN, "[%s] %s = %s; value is not a valid base=%d integer", name, prop,
+            !value ? "<null>" : !*value ? "<empty>" : value, base);
+
+    *reject = true;
+    return -1;
+}
+
 /**
  * Init patterns for libhybris-LED
  *
@@ -2177,6 +2197,15 @@ static gboolean led_hybris_init_patterns(void)
         IDX_OFF_PERIOD, /* Off-period field */
         IDX_COLOR,      /* LED color field */
         IDX_NUMOF
+    };
+
+    static const char * const prop_name[IDX_NUMOF] = {
+        [IDX_PRIO]       = MCE_CONF_LED_PATTERN_PRIORITY,
+        [IDX_SCREEN_ON]  = MCE_CONF_LED_PATTERN_SCREEN_ON,
+        [IDX_TIMEOUT]    = MCE_CONF_LED_PATTERN_TIMEOUT,
+        [IDX_ON_PERIOD]  = MCE_CONF_LED_PATTERN_ON_PERIOD,
+        [IDX_OFF_PERIOD] = MCE_CONF_LED_PATTERN_OFF_PERIOD,
+        [IDX_COLOR]      = MCE_CONF_LED_PATTERN_RGB24,
     };
 
     gboolean  status  = FALSE;
@@ -2214,44 +2243,44 @@ static gboolean led_hybris_init_patterns(void)
 
     for( size_t i = 0; pattern[i]; i++ ) {
         const char *name = pattern[i];
-        if( string_list_includes_item(disable, name) ) {
-            mce_log(LL_NOTICE,"LED pattern '%s' disabled", name);
-            continue;
+
+        gsize   val_cnt = 0;
+        gchar **val_arr = mce_conf_get_string_list(led_pattern_group, name, &val_cnt);
+
+        int prop_value[IDX_NUMOF] = {};
+
+        bool reject = false;
+        for( gsize v = 0; v < IDX_NUMOF && v < val_cnt; ++v ) {
+            int base = v == IDX_COLOR ? 16 : 10;
+            prop_value[v] = led_hybris_parse_int(name, prop_name[v], val_arr[v], base, &reject);
         }
 
-        gsize length = 0;
-        gchar **v = mce_conf_get_string_list(led_pattern_group,
-                                             name, &length);
-        if( !v ) {
-            mce_log(LL_WARN,"LED pattern '%s' not configured",
-                    name);
+        if( reject || val_cnt != IDX_NUMOF ) {
+            mce_log(LL_ERR,"LED pattern '%s' is invalid", name);
         }
-        else if( length != IDX_NUMOF ) {
-            mce_log(LL_ERR,"LED pattern '%s' is invalid",
-                    name);
+        else if( string_list_includes_item(disable, name) ) {
+            mce_log(LL_NOTICE,"LED pattern '%s' disabled", name);
         }
         else {
-            mce_log(LL_DEBUG,"Getting LED pattern for: %s",
-                    name);
+            mce_log(LL_DEBUG,"Getting LED pattern for: %s", name);
 
             pattern_struct *psp = led_pattern_create();
 
             psp->name       = strdup(name);
-            psp->priority   = strtol(v[IDX_PRIO], 0, 0);
-            psp->policy     = strtol(v[IDX_SCREEN_ON], 0, 0);
-            psp->timeout    = strtol(v[IDX_TIMEOUT], 0, 0) ?: -1;
-            psp->on_period  = strtol(v[IDX_ON_PERIOD], 0, 0);
-            psp->off_period = strtol(v[IDX_OFF_PERIOD], 0, 0);
-            psp->rgb_color  = strtol(v[IDX_COLOR], 0, 16);
+            psp->priority   = prop_value[IDX_PRIO];
+            psp->policy     = prop_value[IDX_SCREEN_ON];
+            psp->timeout    = prop_value[IDX_TIMEOUT] ?: -1;
+            psp->on_period  = prop_value[IDX_ON_PERIOD];
+            psp->off_period = prop_value[IDX_OFF_PERIOD];
+            psp->rgb_color  = prop_value[IDX_COLOR];
             psp->active     = FALSE;
             psp->enabled    = led_setting_track_enabled(name, &psp->setting_id);
             psp->breathing  = mce_conf_get_bool(MCE_CONF_LED_PATTERN_BREATHING_GROUP, psp->name, false);
 
-            g_queue_insert_sorted(pattern_stack, psp,
-                                  led_pattern_sort_by_priority_cb,
-                                  NULL);
+            g_queue_insert_sorted(pattern_stack, psp, led_pattern_sort_by_priority_cb, NULL);
         }
-        g_strfreev(v);
+
+        g_strfreev(val_arr);
     }
 
     led_combination_rules_init();

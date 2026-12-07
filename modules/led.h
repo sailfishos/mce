@@ -40,14 +40,51 @@
 /** Name of configuration key for the list of LED Pattern combination-rules */
 # define MCE_CONF_LED_COMBINATION_RULES          "CombinationRules"
 
-/**
- * Name of LED RGB pattern configuration group for libhybris
- */
+/** Name of LED RGB pattern configuration group for libhybris */
 # define MCE_CONF_LED_PATTERN_HYBRIS_GROUP       "LEDPatternHybris"
 
-/** Name of LED RGB pattern breathing configuration group
+/** Name of LED RGB pattern breathing configuration group */
+# define MCE_CONF_LED_PATTERN_BREATHING_GROUP    "LEDPatternBreathingOverride"
+
+/** Name of AW91XXX pattern bytecode configuration group */
+# define MCE_CONF_LED_PATTERN_AW91XXX_GROUP      "LEDPatternAW91XXX"
+
+/** Name prefix for led pattern groups */
+# define MCE_CONF_LED_PATTERN_GROUP_PREFIX       "Pattern"
+
+/** Priority (0 - highest, 255 - lowest) */
+#define MCE_CONF_LED_PATTERN_PRIORITY            "Priority"
+
+/** ScreenOn policy
+ *
+ *  0 only show pattern when the display is off
+ *  1 show pattern even when the display is on
+ *  2 only show pattern when the display is off, including acting dead
+ *  3 show pattern even when the display is on, including acting dead
+ *  4 only show pattern if the display is off, or if in acting dead
+ *  5 always show pattern, even if LED disabled
+ *  6 Like 0, but automatically disable after display on
+ *  7 show pattern even when the display is dim
  */
-# define MCE_CONF_LED_PATTERN_BREATHING_GROUP "LEDPatternBreathingOverride"
+#define MCE_CONF_LED_PATTERN_SCREEN_ON           "ScreenOn"
+
+/** Timeout in seconds before pattern is disabled, 0 for infinite */
+#define MCE_CONF_LED_PATTERN_TIMEOUT             "Timeout"
+
+/** OnPeriod in milliseconds */
+#define MCE_CONF_LED_PATTERN_ON_PERIOD           "OnPeriod"
+
+/** OffPeriod in milliseconds */
+#define MCE_CONF_LED_PATTERN_OFF_PERIOD          "OffPeriod"
+
+/** RGB24 color as hexadecimal number */
+#define MCE_CONF_LED_PATTERN_RGB24               "RGB24"
+
+/** Whether pattern is allowed to block suspend [boolean] */
+#define MCE_CONF_LED_PATTERN_BREATHING_OVERRIDE  "BreathingOverride"
+
+/** AW91XXX specific LED pattern bytecode [string] */
+#define MCE_CONF_LED_PATTERN_AW91XXX_BYTECODE    "ByteCodeAW91XXX"
 
 /* ========================================================================= *
  * Settings
