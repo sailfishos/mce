@@ -162,6 +162,9 @@
 /** LED pattern used when software update is in progress */
 #define MCE_LED_PATTERN_SOFTWARE_UPDATE_IN_PROGRESS    "PatternSoftwareUpdateInProgress"
 
+/** LED pattern used for indicating Power Save Mode */
+#define MCE_LED_PATTERN_POWER_SAVE_MODE_ACTIVE         "PatternPowerSaveModeActive"
+
 /** LED pattern used when unlock with lock code fails */
 #define MCE_LED_PATTERN_UNLOCK_FAILED                  "PatternUnlockFailed"
 
