@@ -27,6 +27,8 @@
 #ifndef _MCE_LIB_H_
 #define _MCE_LIB_H_
 
+#include <stdbool.h>
+
 #include <glib.h>
 
 /** Find the number of bits of a type */
@@ -67,5 +69,15 @@ guint mce_wakelocked_idle_add(GSourceFunc function, gpointer data);
 char *mce_strip_string(char *str);
 char *mce_slice_token(char *pos, char **ppos, const char *sep);
 char *mce_append_string(char *pos, char *end, const char *str);
+
+gchar **mce_strv_new       (const gchar *str);
+void    mce_strv_free      (gchar **arr);
+gchar  *mce_strv_to_string (gchar **arr);
+gsize   mce_strv_length    (gchar **arr);
+bool    mce_strv_contains  (gchar **arr, const gchar *item);
+gchar **mce_strv_clear     (gchar **arr);
+gchar **mce_strv_remove    (gchar **arr, const gchar *item);
+gchar **mce_strv_append    (gchar **arr, const gchar *item);
+gchar **mce_strv_add       (gchar **arr, const gchar *item);
 
 #endif /* _MCE_LIB_H_ */
