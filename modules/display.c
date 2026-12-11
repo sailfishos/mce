@@ -3996,7 +3996,7 @@ static void mdy_cabc_mode_set(const gchar *mode)
             goto EXIT;
         }
         for( size_t i = 0; mdy_cabc_mode_mapping[i].sysfs; ++i ) {
-            if( strstr_delim(available_modes, mdy_cabc_mode_mapping[i].sysfs, " ") )
+            if( mce_strstr_delim(available_modes, mdy_cabc_mode_mapping[i].sysfs, " ") )
                 mdy_cabc_mode_mapping[i].available = TRUE;
         }
         g_free(available_modes);

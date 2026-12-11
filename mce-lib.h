@@ -30,7 +30,7 @@
 #include <glib.h>
 
 /** Find the number of bits of a type */
-#define bitsize_of(__x)			((guint)(sizeof (__x) * 8))
+#define mce_bitsize_of(__x)			((guint)(sizeof (__x) * 8))
 
 /** translation structure */
 typedef struct {
@@ -38,37 +38,30 @@ typedef struct {
 	const gchar *const string;	/**< String representation */
 } mce_translation_t;
 
-void set_bit(guint bit, gulong **bitfield);
-void clear_bit(guint bit, gulong **bitfield);
-gboolean test_bit(guint bit, const gulong *bitfield);
+void mce_set_bit(guint bit, gulong **bitfield);
+void mce_clear_bit(guint bit, gulong **bitfield);
+gboolean mce_test_bit(guint bit, const gulong *bitfield);
 
-gboolean string_to_bitfield(const gchar *string,
-			    gulong **bitfield, gsize bitfieldsize);
-gchar *bitfield_to_string(const gulong *bitfield, gsize bitfieldsize);
+gboolean mce_string_to_bitfield(const gchar *string, gulong **bitfield, gsize bitfieldsize);
+gchar *mce_bitfield_to_string(const gulong *bitfield, gsize bitfieldsize);
 
-const gchar *bin_to_string(guint bin);
+const gchar *mce_bin_to_string(guint bin);
 
 const gchar *mce_translate_int_to_string_with_default(const mce_translation_t translation[], gint number, const gchar *default_string);
-const gchar *mce_translate_int_to_string(const mce_translation_t translation[],
-					 gint number);
+const gchar *mce_translate_int_to_string(const mce_translation_t translation[], gint number);
 
 gint mce_translate_string_to_int_with_default(const mce_translation_t translation[], const gchar *const string, gint default_number);
-gint mce_translate_string_to_int(const mce_translation_t translation[],
-				 const gchar *const string);
+gint mce_translate_string_to_int(const mce_translation_t translation[], const gchar *const string);
 
-gchar *strstr_delim(const gchar *const haystack, const char *needle,
-		    const char *const delimiter);
-gboolean strmemcmp(guint8 *mem, const gchar *str, gulong len);
+gchar *mce_strstr_delim(const gchar *const haystack, const char *needle, const char *const delimiter);
+gboolean mce_strmemcmp(guint8 *mem, const gchar *str, gulong len);
 
 int64_t mce_lib_get_boot_tick(void);
 int64_t mce_lib_get_mono_tick(void);
 int64_t mce_lib_get_real_tick(void);
 
-guint mce_wakelocked_timeout_add_full(gint priority, guint interval,
-				      GSourceFunc function,
-				      gpointer data, GDestroyNotify notify);
-guint mce_wakelocked_timeout_add(guint interval, GSourceFunc function,
-				 gpointer data);
+guint mce_wakelocked_timeout_add_full(gint priority, guint interval, GSourceFunc function, gpointer data, GDestroyNotify notify);
+guint mce_wakelocked_timeout_add(guint interval, GSourceFunc function, gpointer data);
 guint mce_wakelocked_idle_add(GSourceFunc function, gpointer data);
 
 char *mce_strip_string(char *str);

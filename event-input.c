@@ -534,16 +534,16 @@ evin_gpio_key_enable(unsigned key)
     if( !mce_read_string_from_file(GPIO_KEY_DISABLE_PATH, &disabled_keys_old) )
         goto EXIT;
 
-    bitmasklen = (KEY_CNT / bitsize_of(*bitmask)) +
-        ((KEY_CNT % bitsize_of(*bitmask)) ? 1 : 0);
+    bitmasklen = (KEY_CNT / mce_bitsize_of(*bitmask)) +
+        ((KEY_CNT % mce_bitsize_of(*bitmask)) ? 1 : 0);
     bitmask = g_malloc0(bitmasklen * sizeof (*bitmask));
 
-    if( !string_to_bitfield(disabled_keys_old, &bitmask, bitmasklen) )
+    if( !mce_string_to_bitfield(disabled_keys_old, &bitmask, bitmasklen) )
         goto EXIT;
 
-    clear_bit(key, &bitmask);
+    mce_clear_bit(key, &bitmask);
 
-    if( !(disabled_keys_new = bitfield_to_string(bitmask, bitmasklen)) )
+    if( !(disabled_keys_new = mce_bitfield_to_string(bitmask, bitmasklen)) )
         goto EXIT;
 
     mce_write_string_to_file(GPIO_KEY_DISABLE_PATH, disabled_keys_new);
@@ -573,16 +573,16 @@ evin_gpio_key_disable(unsigned key)
     if( !mce_read_string_from_file(GPIO_KEY_DISABLE_PATH, &disabled_keys_old) )
         goto EXIT;
 
-    bitmasklen = (KEY_CNT / bitsize_of(*bitmask)) +
-        ((KEY_CNT % bitsize_of(*bitmask)) ? 1 : 0);
+    bitmasklen = (KEY_CNT / mce_bitsize_of(*bitmask)) +
+        ((KEY_CNT % mce_bitsize_of(*bitmask)) ? 1 : 0);
     bitmask = g_malloc0(bitmasklen * sizeof (*bitmask));
 
-    if( !string_to_bitfield(disabled_keys_old, &bitmask, bitmasklen) )
+    if( !mce_string_to_bitfield(disabled_keys_old, &bitmask, bitmasklen) )
         goto EXIT;
 
-    set_bit(key, &bitmask);
+    mce_set_bit(key, &bitmask);
 
-    if( !(disabled_keys_new = bitfield_to_string(bitmask, bitmasklen)) )
+    if( !(disabled_keys_new = mce_bitfield_to_string(bitmask, bitmasklen)) )
         goto EXIT;
 
     mce_write_string_to_file(GPIO_KEY_DISABLE_PATH, disabled_keys_new);
@@ -2645,8 +2645,8 @@ evin_iomon_switch_states_update_iter_cb(gpointer io_monitor, gpointer user_data)
     gint state;
     int ecode;
 
-    featurelistlen = (KEY_CNT / bitsize_of(*featurelist)) +
-        ((KEY_CNT % bitsize_of(*featurelist)) ? 1 : 0);
+    featurelistlen = (KEY_CNT / mce_bitsize_of(*featurelist)) +
+        ((KEY_CNT % mce_bitsize_of(*featurelist)) ? 1 : 0);
     featurelist = g_malloc0(featurelistlen * sizeof (*featurelist));
     statelist = g_malloc0(featurelistlen * sizeof (*statelist));
 
@@ -2664,29 +2664,29 @@ evin_iomon_switch_states_update_iter_cb(gpointer io_monitor, gpointer user_data)
 
     /* Check initial camera lens cover state */
     ecode = evin_event_mapper_rlookup_switch(SW_CAMERA_LENS_COVER);
-    if( test_bit(ecode, featurelist) ) {
-        state = test_bit(ecode, statelist) ? COVER_CLOSED : COVER_OPEN;
+    if( mce_test_bit(ecode, featurelist) ) {
+        state = mce_test_bit(ecode, statelist) ? COVER_CLOSED : COVER_OPEN;
         datapipe_exec_full(&lens_cover_state_pipe, GINT_TO_POINTER(state));
     }
 
     /* Check initial keypad slide state */
     ecode = evin_event_mapper_rlookup_switch(SW_KEYPAD_SLIDE);
-    if( test_bit(ecode, featurelist) ) {
-        state = test_bit(ecode, statelist) ? COVER_CLOSED : COVER_OPEN;
+    if( mce_test_bit(ecode, featurelist) ) {
+        state = mce_test_bit(ecode, statelist) ? COVER_CLOSED : COVER_OPEN;
         datapipe_exec_full(&keyboard_slide_state_pipe, GINT_TO_POINTER(state));
     }
 
     /* Check initial front proximity state */
     ecode = evin_event_mapper_rlookup_switch(SW_FRONT_PROXIMITY);
-    if( test_bit(ecode, featurelist) ) {
-        state = test_bit(ecode, statelist) ? COVER_CLOSED : COVER_OPEN;
+    if( mce_test_bit(ecode, featurelist) ) {
+        state = mce_test_bit(ecode, statelist) ? COVER_CLOSED : COVER_OPEN;
         datapipe_exec_full(&proximity_sensor_actual_pipe, GINT_TO_POINTER(state));
     }
 
     /* Check initial lid sensor state */
     ecode = evin_event_mapper_rlookup_switch(SW_LID);
-    if( test_bit(ecode, featurelist) ) {
-        state = test_bit(ecode, statelist) ? COVER_CLOSED : COVER_OPEN;
+    if( mce_test_bit(ecode, featurelist) ) {
+        state = mce_test_bit(ecode, statelist) ? COVER_CLOSED : COVER_OPEN;
         mce_log(LL_DEVEL, "SW_LID initial state = %s",
                 cover_state_repr(state));
         datapipe_exec_full(&lid_sensor_actual_pipe, GINT_TO_POINTER(state));
@@ -2699,20 +2699,20 @@ evin_iomon_switch_states_update_iter_cb(gpointer io_monitor, gpointer user_data)
     int  value = 0;
 
     ecode = evin_event_mapper_rlookup_switch(SW_HEADPHONE_INSERT);
-    if( test_bit(ecode, featurelist) )
-        have = true, value |= test_bit(ecode, statelist);
+    if( mce_test_bit(ecode, featurelist) )
+        have = true, value |= mce_test_bit(ecode, statelist);
 
     ecode = evin_event_mapper_rlookup_switch(SW_MICROPHONE_INSERT);
-    if( test_bit(ecode, featurelist) )
-        have = true, value |= test_bit(ecode, statelist);
+    if( mce_test_bit(ecode, featurelist) )
+        have = true, value |= mce_test_bit(ecode, statelist);
 
     ecode = evin_event_mapper_rlookup_switch(SW_LINEOUT_INSERT);
-    if( test_bit(ecode, featurelist) )
-        have = true, value |= test_bit(ecode, statelist);
+    if( mce_test_bit(ecode, featurelist) )
+        have = true, value |= mce_test_bit(ecode, statelist);
 
     ecode = evin_event_mapper_rlookup_switch(SW_VIDEOOUT_INSERT);
-    if( test_bit(ecode, featurelist) )
-        have = true, value |= test_bit(ecode, statelist);
+    if( mce_test_bit(ecode, featurelist) )
+        have = true, value |= mce_test_bit(ecode, statelist);
 
     if( have ) {
         state = value ? COVER_CLOSED : COVER_OPEN;
@@ -2796,7 +2796,7 @@ evin_iomon_keyboard_state_update_iter_cb(gpointer io_monitor, gpointer user_data
         goto EXIT;
     }
 
-    bool is_open = !test_bit(ecode, bits);
+    bool is_open = !mce_test_bit(ecode, bits);
 
     if( is_open )
         *avail = true;
