@@ -25,6 +25,8 @@
 # define POWERKEY_H_
 
 # include <glib.h>
+# include <stdbool.h>
+# include <stdint.h>
 
 /* ========================================================================= *
  * Settings
@@ -221,6 +223,9 @@ typedef enum
 /* ========================================================================= *
  * FUNCTIONS
  * ========================================================================= */
+
+void pwrkey_set_fpwakeup_accepted_callback(bool (*callback)(uint64_t cookie, bool allowed));
+void pwrkey_set_fpwakeup_cookie(uint64_t cookie);
 
 gboolean mce_powerkey_init(void);
 void     mce_powerkey_exit(void);

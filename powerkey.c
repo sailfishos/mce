@@ -621,6 +621,7 @@ typedef struct pwrkey_queued_t
 {
     pwrkey_unblank_predicate_t predicate;
     uint32_t                   actions;
+    uint64_t                   cookie;
 } pwrkey_queued_t;
 
 static pwrkey_queued_t *pwrkey_queued_create            (pwrkey_unblank_predicate_t predicate, uint32_t actions);
@@ -654,6 +655,21 @@ static bool             pwrkey_queue_is_delayed          (void);
 static bool             pwrkey_queue_is_busy             (void);
 static void             pwrkey_queue_rethink_delays      (void);
 static void             pwrkey_queue_rethink_psensor     (void);
+
+static bool (*pwrkey_fpwakeup_accepted_cb)(uint64_t cookie, bool allowed);
+static uint64_t pwrkey_fpwakeup_cookie;
+
+void
+pwrkey_set_fpwakeup_accepted_callback(bool (*callback)(uint64_t cookie, bool allowed))
+{
+    pwrkey_fpwakeup_accepted_cb = callback;
+}
+
+void
+pwrkey_set_fpwakeup_cookie(uint64_t cookie)
+{
+    pwrkey_fpwakeup_cookie = cookie;
+}
 
 /* ------------------------------------------------------------------------- *
  * MODULE_INTEFACE
@@ -3713,6 +3729,8 @@ pwrkey_queued_create(pwrkey_unblank_predicate_t predicate, uint32_t actions)
     pwrkey_queued_t *self = g_slice_alloc0(sizeof *self);
     self->predicate = predicate;
     self->actions   = actions;
+    self->cookie    = predicate == PWRKEY_UNBLANK_PREDICATE_FPWAKEUP
+            && (actions & pwrkey_mask_from_name("unblank")) ? pwrkey_fpwakeup_cookie : 0;
 
     return self;
 }
@@ -3878,6 +3896,11 @@ pwrkey_queue_execute(void)
             break;
         }
 
+        if( curr->cookie ) {
+            // A cancelled or superseded authenticated wake must not run later.
+            allowed = pwrkey_fpwakeup_accepted_cb
+                && pwrkey_fpwakeup_accepted_cb(curr->cookie, allowed);
+        }
         if( allowed ) {
             for( size_t i = 0; i < G_N_ELEMENTS(pwrkey_action_lut); ++i ) {
                 if( curr->actions & (1 << i) ) {

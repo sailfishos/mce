@@ -27,6 +27,7 @@
 #include "../mce-dbus.h"
 #include "../mce-setting.h"
 #include "../evdev.h"
+#include "../powerkey.h"
 
 #include <gmodule.h>
 
@@ -285,6 +286,7 @@ static void  fingerprint_datapipe_system_state_cb            (gconstpointer data
 static void  fingerprint_datapipe_devicelock_state_cb        (gconstpointer data);
 static void  fingerprint_datapipe_submode_cb                 (gconstpointer data);
 static void  fingerprint_datapipe_display_state_next_cb      (gconstpointer data);
+static void  fingerprint_datapipe_display_state_curr_cb      (gconstpointer data);
 static void  fingerprint_datapipe_interaction_expected_cb    (gconstpointer data);
 static void  fingerprint_datapipe_topmost_window_pid_cb      (gconstpointer data);
 static void  fingerprint_datapipe_proximity_sensor_actual_cb (gconstpointer data);
@@ -345,6 +347,46 @@ static void      fpwakeup_propagate_eval    (void);
 static bool      fpwakeup_set_primed        (bool prime);
 static void      fpwakeup_trigger           (void);
 
+/* DeviceLock headless authentication used when the display is off. */
+#define DEVLOCK_WAKE_SERVICE  "org.nemomobile.devicelock"
+#define DEVLOCK_WAKE_PATH     "/org/nemomobile/devicelock/Wakeup"
+#define DEVLOCK_WAKE_IFACE    "org.nemomobile.devicelock.Wakeup"
+#define DEVLOCK_WAKE_ARM      "Arm"
+#define DEVLOCK_WAKE_CANCEL   "Cancel"
+#define DEVLOCK_WAKE_COMMIT   "Commit"
+#define DEVLOCK_WAKE_READY    "Ready"
+#define DEVLOCK_WAKE_CANCELED "Canceled"
+
+static guint64 fpwakeup_generation;
+static bool fpwakeup_device_auth;
+static bool fpwakeup_device_ready;
+static bool fpwakeup_device_accepted;
+static bool fpwakeup_device_committed;
+static guint fpwakeup_device_completion_id;
+static guint fpwakeup_device_commit_id;
+static int fpwakeup_device_capability = -1;
+static bool fpwakeup_device_declined;
+static bool fpwakeup_device_owner;
+static guint fpwakeup_device_trigger_id;
+static fpoperation_t *fpwakeup_device_operation;
+static DBusPendingCall *fpwakeup_device_commit_pending;
+static gchar *fpwakeup_device_owner_name;
+
+static void fpwakeup_device_cancel(void);
+static void fpwakeup_device_commit(void);
+static gboolean fpwakeup_device_ready_cb(DBusMessage *const msg);
+static gboolean fpwakeup_device_canceled_cb(DBusMessage *const msg);
+static void fpwakeup_device_arm_reply_cb(DBusPendingCall *pc, void *aptr);
+static gboolean fpwakeup_device_trigger_cb(gpointer aptr);
+static gboolean fpwakeup_device_completion_cb(gpointer aptr);
+static gboolean fpwakeup_device_commit_idle_cb(gpointer aptr);
+static bool fpwakeup_device_queue_accepted(uint64_t cookie, bool allowed);
+static void fpwakeup_device_clear(void);
+static bool fpwakeup_device_finish_allowed(void);
+static gboolean fpwakeup_device_owner_gone_cb(DBusMessage *const msg);
+static void fpwakeup_device_rethink(void);
+static bool fpwakeup_evaluate_allowed(void);
+
 /* ------------------------------------------------------------------------- *
  * G_MODULE
  * ------------------------------------------------------------------------- */
@@ -370,6 +412,7 @@ static submode_t submode = MCE_SUBMODE_INVALID;
 
 /** Cached target display_state; assume unknown */
 static display_state_t display_state_next = MCE_DISPLAY_UNDEF;
+static display_state_t display_state_curr = MCE_DISPLAY_UNDEF;
 
 /** Interaction expected; assume false */
 static bool interaction_expected = false;
@@ -575,6 +618,8 @@ fpoperation_eval_overrides(fpoperation_t *self)
 static void
 fpoperation_eval(fpoperation_t *self)
 {
+    if( fpwakeup_device_operation == self && !fpwakeup_device_auth )
+        return;
     if( !fpoperation_eval_overrides(self) ) {
         if( self->fpo_eval_cb )
             self->fpo_eval_cb(self);
@@ -788,12 +833,42 @@ EXIT:
     return;
 }
 
+static bool
+fpwakeup_device_needed(void)
+{
+    return fpwakeup_device_capability != 0
+        && !fpwakeup_device_declined
+        && devicelock_state == DEVICELOCK_STATE_LOCKED
+        && (display_state_next == MCE_DISPLAY_OFF
+            || display_state_next == MCE_DISPLAY_LPM_OFF);
+}
+
 /** Initiate async FINGERPRINT1_DBUS_REQ_IDENTIFY method call
  */
 static void
 fpoperation_start_identify(fpoperation_t *self)
 {
     DBusPendingCall *pc = 0;
+
+    /* A locked device with the display fully off can authenticate through
+     * DeviceLock while suspended.  MCE still owns the wake policy; if the
+     * private endpoint is absent or declines the request, use the historical
+     * wake-only Identify() path below. */
+    if( fpwakeup_device_needed() ) {
+        if( !++fpwakeup_generation )
+            ++fpwakeup_generation;
+        if( dbus_send_ex(DEVLOCK_WAKE_SERVICE, DEVLOCK_WAKE_PATH,
+                         DEVLOCK_WAKE_IFACE, DEVLOCK_WAKE_ARM,
+                         fpwakeup_device_arm_reply_cb, self, 0, &pc,
+                         DBUS_TYPE_UINT64, &fpwakeup_generation,
+                         DBUS_TYPE_INVALID) ) {
+            fpoperation_attach_pending_call(self, pc);
+            fpwakeup_device_owner = true;
+            fpwakeup_device_operation = self;
+            return;
+        }
+        fpwakeup_device_declined = true;
+    }
 
     dbus_send_ex(FINGERPRINT1_DBUS_SERVICE,
                  FINGERPRINT1_DBUS_ROOT_OBJECT,
@@ -966,6 +1041,9 @@ fpidentify_eval_cb(fpoperation_t *self)
         fpoperation_trans(self, FPOPSTATE_WAITING);
         break;
     case FPOPSTATE_WAITING:
+        if( fpwakeup_device_auth || fpwakeup_device_owner
+            || fpwakeup_device_ready )
+            break;
         if( !fpwakeup_is_allowed() )
             break;
         if( fpstate != FPSTATE_IDLE )
@@ -976,7 +1054,9 @@ fpidentify_eval_cb(fpoperation_t *self)
     case FPOPSTATE_REQUEST:
         break;
     case FPOPSTATE_PENDING:
-        if( !fpwakeup_is_allowed() ) {
+        /* A delayed lock can take effect while wake-only Identify is
+         * running. Release that request before arming DeviceLock. */
+        if( !fpwakeup_is_allowed() || fpwakeup_device_needed() ) {
             fpoperation_trans(self, FPOPSTATE_ABORT);
         }
         else if( fpoperation_get_fpstate(self) != FPSTATE_IDENTIFYING ) {
@@ -1135,6 +1215,7 @@ fingerprint_data_add(const char *name)
                         fingerprint_data_create(name),
                         GINT_TO_POINTER(1));
     fpwakeup_schedule_rethink();
+    fpwakeup_device_rethink();
 
 EXIT:
     return;
@@ -1295,6 +1376,7 @@ fingerprint_datapipe_set_fpstate(fpstate_t state)
     fpwakeup_propagate_fpstate();
 
     fpwakeup_schedule_rethink();
+    fpwakeup_device_rethink();
 
 EXIT:
     return;
@@ -1399,6 +1481,8 @@ fingerprint_datapipe_fpd_service_state_cb(gconstpointer data)
     if( fpd_service_state == prev )
         goto EXIT;
 
+    fpwakeup_device_declined = false;
+
     mce_log(LL_NOTICE, "fpd_service_state = %s -> %s",
             service_state_repr(prev),
             service_state_repr(fpd_service_state));
@@ -1415,6 +1499,7 @@ fingerprint_datapipe_fpd_service_state_cb(gconstpointer data)
     }
 
     fpwakeup_schedule_rethink();
+    fpwakeup_device_rethink();
 
 EXIT:
     return;
@@ -1440,6 +1525,7 @@ fingerprint_datapipe_system_state_cb(gconstpointer data)
     fingerprint_datapipe_update_enroll_in_progress();
 
     fpwakeup_schedule_rethink();
+    fpwakeup_device_rethink();
 
 EXIT:
     return;
@@ -1457,6 +1543,8 @@ fingerprint_datapipe_devicelock_state_cb(gconstpointer data)
 
     if( devicelock_state == prev )
         goto EXIT;
+
+    fpwakeup_device_declined = false;
 
     mce_log(LL_DEBUG, "devicelock_state = %s -> %s",
             devicelock_state_repr(prev),
@@ -1506,17 +1594,40 @@ fingerprint_datapipe_display_state_next_cb(gconstpointer data)
     if( display_state_next == prev )
         goto EXIT;
 
+    fpwakeup_device_declined = false;
+
     mce_log(LL_DEBUG, "display_state_next = %s -> %s",
             display_state_repr(prev),
             display_state_repr(display_state_next));
 
     fingerprint_datapipe_update_enroll_in_progress();
 
+    fpwakeup_device_rethink();
+
     fpwakeup_schedule_rethink();
 
 EXIT:
     return;
 
+}
+
+static void
+fingerprint_datapipe_display_state_curr_cb(gconstpointer data)
+{
+    display_state_t prev = display_state_curr;
+    display_state_curr = GPOINTER_TO_INT(data);
+    if( display_state_curr == prev )
+        return;
+
+    fpwakeup_device_declined = false;
+    mce_log(LL_DEBUG, "display_state_curr = %s -> %s",
+            display_state_repr(prev), display_state_repr(display_state_curr));
+    if( fpwakeup_device_ready && fpwakeup_device_accepted
+        && display_state_curr == MCE_DISPLAY_ON )
+        if( !fpwakeup_device_commit_id )
+            fpwakeup_device_commit_id = g_idle_add(
+                        fpwakeup_device_commit_idle_cb, 0);
+    fpwakeup_device_rethink();
 }
 
 /** Change notifications for interaction_expected_pipe
@@ -1570,11 +1681,14 @@ fingerprint_datapipe_proximity_sensor_actual_cb(gconstpointer data)
     if( proximity_sensor_actual == prev )
         goto EXIT;
 
+    fpwakeup_device_declined = false;
+
     mce_log(LL_DEBUG, "proximity_sensor_actual = %s -> %s",
             proximity_state_repr(prev),
             proximity_state_repr(proximity_sensor_actual));
 
     fpwakeup_schedule_rethink();
+    fpwakeup_device_rethink();
 
 EXIT:
     return;
@@ -1591,11 +1705,14 @@ fingerprint_datapipe_lid_sensor_filtered_cb(gconstpointer data)
     if( lid_sensor_filtered == prev )
         goto EXIT;
 
+    fpwakeup_device_declined = false;
+
     mce_log(LL_DEBUG, "lid_sensor_filtered = %s -> %s",
             cover_state_repr(prev),
             cover_state_repr(lid_sensor_filtered));
 
     fpwakeup_schedule_rethink();
+    fpwakeup_device_rethink();
 
 EXIT:
     return;
@@ -1629,6 +1746,9 @@ fingerprint_datapipe_keypress_event_cb(gconstpointer const data)
          */
         if( fpwakeup_set_primed(false) )
             mce_log(LL_WARN, "powerkey event; fp wakeup unprimed");
+
+        if( fpwakeup_device_auth || fpwakeup_device_owner )
+            fpwakeup_device_cancel();
 
         /* Denying fpwakeups via policy when power key is pressed
          * down should inhibit fingerprint wakeups in those cases
@@ -1675,6 +1795,10 @@ static datapipe_handler_t fingerprint_datapipe_handlers[] =
     {
         .datapipe  = &display_state_next_pipe,
         .output_cb = fingerprint_datapipe_display_state_next_cb,
+    },
+    {
+        .datapipe  = &display_state_curr_pipe,
+        .output_cb = fingerprint_datapipe_display_state_curr_cb,
     },
     {
         .datapipe  = &interaction_expected_pipe,
@@ -2100,6 +2224,28 @@ EXIT:
 /** Array of dbus message handlers */
 static mce_dbus_handler_t fingerprint_dbus_handlers[] =
 {
+    {
+        .sender    = DBUS_SERVICE_DBUS,
+        .interface = DBUS_INTERFACE_DBUS,
+        .name      = "NameOwnerChanged",
+        .rules     = "arg0='" DEVLOCK_WAKE_SERVICE "'",
+        .type      = DBUS_MESSAGE_TYPE_SIGNAL,
+        .callback  = fpwakeup_device_owner_gone_cb,
+    },
+    {
+        .sender    = DEVLOCK_WAKE_SERVICE,
+        .interface = DEVLOCK_WAKE_IFACE,
+        .name      = DEVLOCK_WAKE_READY,
+        .type      = DBUS_MESSAGE_TYPE_SIGNAL,
+        .callback  = fpwakeup_device_ready_cb,
+    },
+    {
+        .sender    = DEVLOCK_WAKE_SERVICE,
+        .interface = DEVLOCK_WAKE_IFACE,
+        .name      = DEVLOCK_WAKE_CANCELED,
+        .type      = DBUS_MESSAGE_TYPE_SIGNAL,
+        .callback  = fpwakeup_device_canceled_cb,
+    },
     /* signals */
     {
         .interface = FINGERPRINT1_DBUS_INTERFACE,
@@ -2360,6 +2506,53 @@ fpwakeup_is_allowed(void)
     return fpwakeup_allowed_state;
 }
 
+static bool
+fpwakeup_device_finish_allowed(void)
+{
+    // The wake may change display state, but never relax pocket or lock policy.
+    return system_state == MCE_SYSTEM_STATE_USER
+        && fpd_service_state == SERVICE_STATE_RUNNING
+        && (devicelock_state == DEVICELOCK_STATE_LOCKED
+            || ((fpwakeup_device_commit_pending || fpwakeup_device_committed)
+                && devicelock_state == DEVICELOCK_STATE_UNLOCKED))
+        && fingerprint_data_exists()
+        && (fingerprint_wakeup_mode == FPWAKEUP_ENABLE_ALWAYS
+            || fingerprint_wakeup_mode == FPWAKEUP_ENABLE_NO_PROXIMITY)
+        && lid_sensor_filtered != COVER_CLOSED
+        /* The power-key queue can run in its proximity callback before
+         * this module has received the same update. */
+        && datapipe_get_gint(proximity_sensor_actual_pipe) == COVER_OPEN
+        && !powerkey_pressed
+        && (display_state_next == MCE_DISPLAY_ON
+            || display_state_next == MCE_DISPLAY_OFF
+            || display_state_next == MCE_DISPLAY_LPM_OFF);
+}
+
+static void
+fpwakeup_device_rethink(void)
+{
+    if( !(fpwakeup_device_auth || fpwakeup_device_owner) )
+        return;
+    bool allowed = fpwakeup_device_accepted
+        ? fpwakeup_device_finish_allowed()
+        : (devicelock_state == DEVICELOCK_STATE_LOCKED
+           && (display_state_next == MCE_DISPLAY_OFF
+               || display_state_next == MCE_DISPLAY_LPM_OFF)
+           && fpwakeup_evaluate_allowed());
+    if( !allowed ) {
+        fpwakeup_device_cancel();
+    }
+    else if( fpwakeup_device_committed
+             && devicelock_state == DEVICELOCK_STATE_UNLOCKED
+             && display_state_curr == MCE_DISPLAY_ON
+             && display_state_next == MCE_DISPLAY_ON ) {
+        // The first tkunlock requested the PIN view while DeviceLock was still
+        // locked. Complete that action only after the authenticated state change.
+        fpwakeup_device_clear();
+        mce_datapipe_request_tklock(TKLOCK_REQUEST_OFF);
+    }
+}
+
 /** Allow/deny using fpd for fingerprint wakeups
  */
 static void
@@ -2530,6 +2723,7 @@ fpwakeup_rethink_now(void)
 {
     fpwakeup_cancel_rethink();
     fpwakeup_update_allowed();
+    fpwakeup_device_rethink();
     fpwakeup_propagate_eval();
 
     return;
@@ -2632,19 +2826,22 @@ fpwakeup_trigger(void)
          * have taken priority over fingerprint wakeup.
          */
         mce_log(LL_WARN, "fingerprint wakeup; explicitly ignored");
+        fpwakeup_device_cancel();
     }
     else if( !fpwakeup_is_allowed() ) {
         /* Policy state changed somewhere in between requesting
          * fingerprint identification and getting the result.
          */
         mce_log(LL_WARN, "fingerprint wakeup; ignored due to policy");
+        fpwakeup_device_cancel();
     }
     else {
         mce_log(LL_CRUCIAL, "fingerprint wakeup triggered");
 
-        /* (Mis)use haptic feedback associated with device unlocking */
-        datapipe_exec_full(&ngfd_event_request_pipe,
-                           "unlock_device");
+        /* The lock screen gives feedback when DeviceLock confirms the
+         * unlock. Only the wake-only path needs feedback from MCE. */
+        if( !fpwakeup_device_auth )
+            datapipe_exec_full(&ngfd_event_request_pipe, "unlock_device");
 
         /* Deactivate type=6 led patterns (e.g. sms/email notifications)
          * by signaling "true user activity" via synthetized gesture
@@ -2658,12 +2855,275 @@ fpwakeup_trigger(void)
             .code  = MSC_GESTURE,
             .value = GESTURE_FPWAKEUP | GESTURE_SYNTHESIZED,
         };
+        pwrkey_set_fpwakeup_cookie(fpwakeup_device_auth ? fpwakeup_generation : 0);
         datapipe_exec_full(&user_activity_event_pipe, &ev);
 
         /* Forward to powerkey.c for configurable action handling */
         const struct input_event *evp = &ev;
         datapipe_exec_full(&keypress_event_pipe, &evp);
+        pwrkey_set_fpwakeup_cookie(0);
     }
+}
+
+static void
+fpwakeup_device_arm_reply_cb(DBusPendingCall *pc, void *aptr)
+{
+    fpoperation_t *self = aptr;
+    DBusMessage *rsp = 0;
+    DBusError err = DBUS_ERROR_INIT;
+    dbus_bool_t accepted = FALSE;
+
+    if( !fpoperation_detach_pending_call(self, pc) )
+        goto EXIT;
+    if( !fpwakeup_device_owner || fpwakeup_device_operation != self )
+        goto EXIT;
+    if( !(rsp = dbus_pending_call_steal_reply(pc)) )
+        goto FALLBACK;
+    if( dbus_set_error_from_message(&err, rsp)
+        || !dbus_message_get_args(rsp, &err,
+                                  DBUS_TYPE_BOOLEAN, &accepted,
+                                  DBUS_TYPE_INVALID) ) {
+        if( err.name && (!strcmp(err.name, DBUS_ERROR_SERVICE_UNKNOWN)
+                         || !strcmp(err.name, DBUS_ERROR_UNKNOWN_METHOD)) )
+            fpwakeup_device_capability = 0;
+        dbus_error_free(&err);
+        goto FALLBACK;
+    }
+    if( accepted ) {
+        const char *sender = dbus_message_get_sender(rsp);
+        if( !sender || !*sender )
+            goto FALLBACK;
+        g_free(fpwakeup_device_owner_name);
+        fpwakeup_device_owner_name = g_strdup(sender);
+        fpwakeup_device_auth = true;
+        fpwakeup_device_operation = 0;
+        fpwakeup_device_capability = 1;
+        /* Keep the ordinary Identify state machine out of this private
+         * transaction.  FPD state notifications must not make it fail
+         * before DeviceLock has emitted Ready(). */
+        fpoperation_trans(self, FPOPSTATE_THROTTLING);
+        goto EXIT;
+    }
+
+FALLBACK:
+    fpwakeup_device_operation = 0;
+    fpwakeup_device_owner = false;
+    g_free(fpwakeup_device_owner_name);
+    fpwakeup_device_owner_name = 0;
+    fpwakeup_device_declined = true;
+    /* A missing/old DeviceLock endpoint must retain legacy behaviour. */
+    fpoperation_start_identify(self);
+
+EXIT:
+    if( rsp ) dbus_message_unref(rsp);
+    dbus_error_free(&err);
+    dbus_pending_call_unref(pc);
+}
+
+static void
+fpwakeup_device_clear(void)
+{
+    fpwakeup_device_auth = false;
+    fpwakeup_device_ready = false;
+    fpwakeup_device_accepted = false;
+    fpwakeup_device_committed = false;
+    fpwakeup_device_owner = false;
+    fpwakeup_set_primed(false);
+    g_free(fpwakeup_device_owner_name), fpwakeup_device_owner_name = 0;
+    if( fpwakeup_device_trigger_id ) {
+        g_source_remove(fpwakeup_device_trigger_id);
+        fpwakeup_device_trigger_id = 0;
+    }
+    if( fpwakeup_device_completion_id ) {
+        g_source_remove(fpwakeup_device_completion_id);
+        fpwakeup_device_completion_id = 0;
+    }
+    if( fpwakeup_device_commit_id ) {
+        g_source_remove(fpwakeup_device_commit_id);
+        fpwakeup_device_commit_id = 0;
+    }
+    if( fpwakeup_device_commit_pending ) {
+        dbus_pending_call_cancel(fpwakeup_device_commit_pending);
+        dbus_pending_call_unref(fpwakeup_device_commit_pending);
+        fpwakeup_device_commit_pending = 0;
+    }
+    if( fpwakeup_device_operation ) {
+        fpoperation_t *self = fpwakeup_device_operation;
+        fpwakeup_device_operation = 0;
+        fpoperation_cancel_pending_call(self);
+        fpoperation_trans(self, FPOPSTATE_WAITING);
+    }
+    fpwakeup_schedule_rethink();
+}
+
+static void
+fpwakeup_device_cancel(void)
+{
+    if( !fpwakeup_device_auth && !fpwakeup_device_owner )
+        return;
+    dbus_send(fpwakeup_device_owner_name ?: DEVLOCK_WAKE_SERVICE,
+              DEVLOCK_WAKE_PATH, DEVLOCK_WAKE_IFACE, DEVLOCK_WAKE_CANCEL, 0,
+              DBUS_TYPE_UINT64, &fpwakeup_generation, DBUS_TYPE_INVALID);
+    fpwakeup_device_clear();
+}
+
+static gboolean
+fpwakeup_device_ready_cb(DBusMessage *const msg)
+{
+    dbus_uint64_t generation = 0;
+    DBusError err = DBUS_ERROR_INIT;
+    if( !dbus_message_get_args(msg, &err,
+                               DBUS_TYPE_UINT64, &generation,
+                               DBUS_TYPE_INVALID) )
+        goto EXIT;
+    if( g_strcmp0(dbus_message_get_sender(msg), fpwakeup_device_owner_name)
+        || g_strcmp0(dbus_message_get_path(msg), DEVLOCK_WAKE_PATH) )
+        goto EXIT;
+    if( !fpwakeup_device_auth || fpwakeup_device_ready
+        || generation != fpwakeup_generation )
+        goto EXIT;
+    fpwakeup_device_rethink();
+    if( !fpwakeup_device_auth )
+        goto EXIT;
+    fpwakeup_device_ready = true;
+    // Cover the whole result-to-unlock handoff, including proximity ramp-up.
+    fpwakeup_device_completion_id = mce_wakelocked_timeout_add(
+                5000, fpwakeup_device_completion_cb, 0);
+    if( fpwakeup_set_primed(true) )
+        fpwakeup_device_trigger_id = mce_wakelocked_timeout_add(
+                    fingerprint_trigger_delay, fpwakeup_device_trigger_cb, 0);
+EXIT:
+    dbus_error_free(&err);
+    return TRUE;
+}
+
+static gboolean
+fpwakeup_device_canceled_cb(DBusMessage *const msg)
+{
+    dbus_uint64_t generation = 0;
+    DBusError err = DBUS_ERROR_INIT;
+    if( !dbus_message_get_args(msg, &err,
+                               DBUS_TYPE_UINT64, &generation,
+                               DBUS_TYPE_INVALID) )
+        goto EXIT;
+    if( g_strcmp0(dbus_message_get_sender(msg), fpwakeup_device_owner_name)
+        || g_strcmp0(dbus_message_get_path(msg), DEVLOCK_WAKE_PATH) )
+        goto EXIT;
+    if( fpwakeup_device_auth && generation == fpwakeup_generation ) {
+        fpwakeup_device_declined = true;
+        fpwakeup_device_clear();
+    }
+EXIT:
+    dbus_error_free(&err);
+    return TRUE;
+}
+
+static gboolean
+fpwakeup_device_trigger_cb(gpointer aptr)
+{
+    (void)aptr;
+    fpwakeup_device_trigger_id = 0;
+    if( fpwakeup_device_auth && fpwakeup_device_ready )
+        fpwakeup_trigger();
+    return G_SOURCE_REMOVE;
+}
+
+static bool
+fpwakeup_device_queue_accepted(uint64_t cookie, bool allowed)
+{
+    if( !fpwakeup_device_auth || !fpwakeup_device_ready
+        || cookie != fpwakeup_generation )
+        return false;
+    if( !allowed || !fpwakeup_device_finish_allowed() ) {
+        fpwakeup_device_cancel();
+        return false;
+    }
+    fpwakeup_device_accepted = true;
+    return true;
+}
+
+static gboolean
+fpwakeup_device_completion_cb(gpointer aptr)
+{
+    (void)aptr;
+    fpwakeup_device_completion_id = 0;
+    fpwakeup_device_cancel();
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean
+fpwakeup_device_commit_idle_cb(gpointer aptr)
+{
+    (void)aptr;
+    fpwakeup_device_commit_id = 0;
+    fpwakeup_device_rethink();
+    if( fpwakeup_device_ready && fpwakeup_device_accepted
+        && display_state_curr == MCE_DISPLAY_ON && display_state_next == MCE_DISPLAY_ON )
+        fpwakeup_device_commit();
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean
+fpwakeup_device_owner_gone_cb(DBusMessage *const msg)
+{
+    const char *name = 0;
+    const char *old_owner = 0;
+    const char *new_owner = 0;
+    DBusError err = DBUS_ERROR_INIT;
+    if( g_strcmp0(dbus_message_get_sender(msg), DBUS_SERVICE_DBUS) )
+        goto EXIT;
+    if( !dbus_message_get_args(msg, &err,
+                               DBUS_TYPE_STRING, &name,
+                               DBUS_TYPE_STRING, &old_owner,
+                               DBUS_TYPE_STRING, &new_owner,
+                               DBUS_TYPE_INVALID) )
+        goto EXIT;
+    if( !g_strcmp0(name, DEVLOCK_WAKE_SERVICE) ) {
+        fpwakeup_device_cancel();
+        fpwakeup_device_capability = -1;
+        fpwakeup_device_declined = false;
+        fpwakeup_schedule_rethink();
+    }
+EXIT:
+    dbus_error_free(&err);
+    return TRUE;
+}
+
+static void
+fpwakeup_device_commit_reply_cb(DBusPendingCall *pc, void *aptr)
+{
+    DBusMessage *rsp = 0;
+    DBusError err = DBUS_ERROR_INIT;
+    dbus_bool_t committed = FALSE;
+    (void)aptr;
+    if( pc != fpwakeup_device_commit_pending )
+        goto EXIT;
+    fpwakeup_device_commit_pending = 0;
+    rsp = dbus_pending_call_steal_reply(pc);
+    if( !rsp || dbus_set_error_from_message(&err, rsp)
+        || !dbus_message_get_args(rsp, &err, DBUS_TYPE_BOOLEAN, &committed,
+                                   DBUS_TYPE_INVALID) || !committed )
+        fpwakeup_device_cancel();
+    else {
+        fpwakeup_device_committed = true;
+        fpwakeup_device_rethink();
+    }
+EXIT:
+    if( rsp ) dbus_message_unref(rsp);
+    dbus_error_free(&err);
+    dbus_pending_call_unref(pc);
+}
+
+static void
+fpwakeup_device_commit(void)
+{
+    if( !fpwakeup_device_ready || fpwakeup_device_commit_pending || fpwakeup_device_committed )
+        return;
+    if( !dbus_send_ex(fpwakeup_device_owner_name, DEVLOCK_WAKE_PATH, DEVLOCK_WAKE_IFACE,
+                      DEVLOCK_WAKE_COMMIT, fpwakeup_device_commit_reply_cb, 0, 0,
+                      &fpwakeup_device_commit_pending, DBUS_TYPE_UINT64, &fpwakeup_generation,
+                      DBUS_TYPE_INVALID) )
+        fpwakeup_device_cancel();
 }
 
 /* ========================================================================= *
@@ -2685,6 +3145,7 @@ g_module_check_init(GModule *module)
     fingerprint_setting_init();
     fingerprint_datapipe_init();
     fingerprint_dbus_init();
+    pwrkey_set_fpwakeup_accepted_callback(fpwakeup_device_queue_accepted);
 
     return NULL;
 }
@@ -2699,6 +3160,9 @@ g_module_unload(GModule *module)
     (void)module;
 
     fingerprint_data_quit();
+    pwrkey_set_fpwakeup_accepted_callback(0);
+    fpwakeup_device_cancel();
+    fpwakeup_device_clear();
     fingerprint_setting_quit();
 
     fingerprint_dbus_quit();
