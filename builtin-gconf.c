@@ -1589,6 +1589,11 @@ static const setting_t gconf_defaults[] =
     .def  = G_STRINGIFY(false),
   },
   {
+    .key  = MCE_SETTING_LED_PATH"/"MCE_LED_PATTERN_POWER_SAVE_MODE_ACTIVE,
+    .type = "b",
+    .def  = G_STRINGIFY(false),
+  },
+  {
     .key  = MCE_SETTING_LED_PATH"/"MCE_LED_PATTERN_UNLOCK_FAILED,
     .type = "b",
     .def  = G_STRINGIFY(false),
