@@ -57,7 +57,7 @@ distclean:: clean
 # CONFIGURATION
 # ----------------------------------------------------------------------------
 
-VERSION := 1.122.7
+VERSION := 1.122.8
 
 INSTALL_BIN := install --mode=755
 INSTALL_DIR := install -d
