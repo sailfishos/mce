@@ -206,7 +206,7 @@ static const suspend_data_t data_mem = { .text = "mem", .size = 3 };
  *
  * @param path file to write
  * @param data text to write
- * @param size lenght of text
+ * @param size length of text
  *
  * @return true if write was successful, false otherwise
  */

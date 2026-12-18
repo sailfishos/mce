@@ -38,12 +38,12 @@
  * @param bit The bit to set
  * @param bitfield A pointer to an array with the bitfield
  */
-void set_bit(guint bit, gulong **bitfield)
+void mce_set_bit(guint bit, gulong **bitfield)
 {
 	if ((bitfield == NULL) || (*bitfield == NULL))
 		goto EXIT;
 
-	(*bitfield)[bit / bitsize_of(**bitfield)] |= 1UL << (bit % bitsize_of(**bitfield));
+	(*bitfield)[bit / mce_bitsize_of(**bitfield)] |= 1UL << (bit % mce_bitsize_of(**bitfield));
 
 EXIT:
 	return;
@@ -55,12 +55,12 @@ EXIT:
  * @param bit The bit to clear
  * @param bitfield A pointer to an array with the bitfield
  */
-void clear_bit(guint bit, gulong **bitfield)
+void mce_clear_bit(guint bit, gulong **bitfield)
 {
 	if ((bitfield == NULL) || (*bitfield == NULL))
 		goto EXIT;
 
-	(*bitfield)[bit / bitsize_of(**bitfield)] &= ~(1UL << (bit % bitsize_of(**bitfield)));
+	(*bitfield)[bit / mce_bitsize_of(**bitfield)] &= ~(1UL << (bit % mce_bitsize_of(**bitfield)));
 
 EXIT:
 	return;
@@ -74,10 +74,10 @@ EXIT:
  * @return TRUE if the bit is set,
  *         FALSE if the bit is unset
  */
-gboolean test_bit(guint bit, const gulong *bitfield)
+gboolean mce_test_bit(guint bit, const gulong *bitfield)
 {
-	return ((1UL << (bit % bitsize_of(*bitfield))) &
-		(((gulong *)bitfield)[bit / bitsize_of(*bitfield)])) != 0;
+	return ((1UL << (bit % mce_bitsize_of(*bitfield))) &
+		(((gulong *)bitfield)[bit / mce_bitsize_of(*bitfield)])) != 0;
 }
 
 /**
@@ -91,7 +91,7 @@ gboolean test_bit(guint bit, const gulong *bitfield)
  *         FALSE if the string could not be parsed numerically
  *               or if a number was out of range for the bitfield
  */
-gboolean string_to_bitfield(const gchar *string,
+gboolean mce_string_to_bitfield(const gchar *string,
 			    gulong **bitfield, gsize bitfieldsize)
 {
 	gchar *tmp = (gchar *)string;
@@ -104,10 +104,10 @@ gboolean string_to_bitfield(const gchar *string,
 
 	while ((sscanf(tmp, "%u%n", &num, &offset) != 0) && (offset != 0)) {
 		/* Make sure we can represent this number */
-		if (num > (bitfieldsize * bitsize_of(**bitfield)))
+		if (num > (bitfieldsize * mce_bitsize_of(**bitfield)))
 			goto EXIT;
 
-		set_bit(num, bitfield);
+		mce_set_bit(num, bitfield);
 		tmp += (offset + 1);
 		offset = 0;
 	}
@@ -127,7 +127,7 @@ EXIT:
  * @return A string with the newly allocated string on success,
  *         NULL on failure
  */
-gchar *bitfield_to_string(const gulong *bitfield, gsize bitfieldsize)
+gchar *mce_bitfield_to_string(const gulong *bitfield, gsize bitfieldsize)
 {
 	/* Always pass 0; this way a NULL string represents failure,
 	 * and a string with no bits set will represent an empty mask;
@@ -138,10 +138,10 @@ gchar *bitfield_to_string(const gulong *bitfield, gsize bitfieldsize)
 	for (guint i = 0; i < bitfieldsize; i++) {
 		if (!bitfield[i])
 			continue;
-		for (guint j = 0; j < bitsize_of(*bitfield); j++) {
+		for (guint j = 0; j < mce_bitsize_of(*bitfield); j++) {
 			if (bitfield[i] & (1UL << j)) {
 				gchar *old = res;
-				res = g_strdup_printf("%s,%u", old, j + i * bitsize_of(*bitfield));
+				res = g_strdup_printf("%s,%u", old, j + i * mce_bitsize_of(*bitfield));
 				g_free(old);
 			}
 		}
@@ -159,7 +159,7 @@ gchar *bitfield_to_string(const gulong *bitfield, gsize bitfieldsize)
  * @param bin The value to convert to a binary string
  * @return A static string with a representation the value
  */
-const gchar *bin_to_string(guint bin)
+const gchar *mce_bin_to_string(guint bin)
 {
 	static gchar bin_string[] = "000000000";
 	gint i;
@@ -271,7 +271,7 @@ gint mce_translate_string_to_int(const mce_translation_t translation[],
  * @return A pointer to the position of the substring on match,
  *         NULL if no match found
  */
-gchar *strstr_delim(const gchar *const haystack, const char *needle,
+gchar *mce_strstr_delim(const gchar *const haystack, const char *needle,
 		    const char *const delimiter)
 {
 	char *match = NULL;
@@ -329,7 +329,7 @@ EXIT:
  * @return TRUE if the string matches the memory area,
  *         FALSE if the memory area does not match, or if the lengths differ
  */
-gboolean strmemcmp(guint8 *mem, const gchar *str, gulong len)
+gboolean mce_strmemcmp(guint8 *mem, const gchar *str, gulong len)
 {
 	gboolean result = FALSE;
 
@@ -610,4 +610,164 @@ mce_append_string(char *pos, char *end, const char *str)
 	*pos = 0;
     }
     return pos;
+}
+
+/** Construct string array from string
+ *
+ * @param str   String with ';' separated items, or NULL
+ *
+ * @return String array
+ */
+gchar **
+mce_strv_new(const gchar *str)
+{
+    // null / empty str -> non-null, but empty array
+    gchar **arr = g_strsplit(str ?: "", ";", -1);
+    for( gsize i = 0; arr[i]; ++i )
+	mce_strip_string(arr[i]);
+    return arr;
+}
+
+/** Release string array
+ *
+ * @param arr   Null terminated array of strings, or NULL
+ */
+void
+mce_strv_free(gchar **arr)
+{
+    g_strfreev(arr);
+}
+
+/** Combine string array into string
+ *
+ * @param arr   Null terminated array of strings, or NULL
+ *
+ * @return String with ';' separated items, or "" in case of null array
+ */
+gchar *
+mce_strv_to_string(gchar **arr)
+{
+    return arr ? g_strjoinv(";", arr) : g_strdup("");
+}
+
+/** Get length of string array
+ *
+ * @param arr  Null terminated array of strings, or NULL
+ *
+ * @return Array length, or 0 in case of NULL array
+ */
+gsize
+mce_strv_length(gchar **arr)
+{
+    gsize len = 0;
+
+    if( arr ) {
+	while( arr[len] )
+	    ++len;
+    }
+
+    return len;
+}
+
+/** Check if string array contains given item
+ *
+ * @param arr   Null terminated array of strings, or NULL
+ * @param item  String to find
+ *
+ * @return true if item is in the array, false otherwise
+ */
+bool
+mce_strv_contains(gchar **arr, const gchar *item)
+{
+    if( arr && item ) {
+	for( gsize i = 0; arr[i]; ++i )
+	    if( !strcmp(arr[i], item) )
+		return true;
+    }
+    return false;
+}
+
+/** Remove all items from string array
+ *
+ * @param arr   Null terminated array of strings, or NULL
+ *
+ * @return Updated string array
+ */
+gchar **
+mce_strv_clear(gchar **arr)
+{
+    if( arr && arr[0] ) {
+	for( gsize i = 0; arr[i]; ++i )
+	    g_free(arr[i]);
+	arr[0] = NULL;
+	arr = g_realloc(arr, 1 * sizeof *arr);
+    }
+
+    return arr;
+}
+
+/** Remove all matching items from string array
+ *
+ * @param arr   Null terminated array of strings, or NULL
+ * @param item  String to remove
+ *
+ * @return Updated string array
+ */
+gchar **
+mce_strv_remove(gchar **arr, const gchar *item)
+{
+    if( arr && item ) {
+	gsize idx = 0;
+	gsize len = 0;
+
+	while( arr[idx] ) {
+	    gchar *val = arr[idx++];
+	    if( !strcmp(val, item) )
+		g_free(val);
+	    else
+		arr[len++] = val;
+	}
+
+	arr[len] = NULL;
+
+	if( len != idx )
+	    arr = g_realloc(arr, (len + 1) * sizeof *arr);
+    }
+
+    return arr;
+}
+
+/** Unconditionally add item to end of string array
+ *
+ * @param arr   Null terminated array of strings, or NULL
+ * @param item  String to add into array
+ *
+ * @return Updated string array
+ */
+gchar **
+mce_strv_append(gchar **arr, const gchar *item)
+{
+    if( item ) {
+	gsize len = mce_strv_length(arr);
+
+	arr = g_realloc(arr, (len + 2) * sizeof *arr);
+
+	arr[len + 0] = g_strdup(item);
+	arr[len + 1] = NULL;
+    }
+
+    return arr;
+}
+
+/** If item is not already in string array, add it to end of array
+ *
+ * @param arr   Null terminated array of strings, or NULL
+ * @param item  String to add into array
+ *
+ * @return Updated string array
+ */
+gchar **
+mce_strv_add(gchar **arr, const gchar *item)
+{
+    return mce_strv_contains(arr, item) ? arr : mce_strv_append(arr, item);
 }

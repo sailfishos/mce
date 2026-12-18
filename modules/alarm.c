@@ -269,7 +269,7 @@ static gboolean alarm_dialog_status_dbus_cb(DBusMessage *const msg)
         goto EXIT;
     }
 
-    /* Convert alarm dialog status to to MCE alarm ui enum */
+    /* Convert alarm dialog status to MCE alarm ui enum */
     switch (dialog_status) {
     case VISUAL_REMINDER_ON_SCREEN:
         setup_alarm_dbus_monitor(sender);

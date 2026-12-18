@@ -175,25 +175,25 @@ product_id_t get_product_id(void)
 	if( !get_sysinfo_value(PRODUCT_SYSINFO_KEY, &tmp, &len) ) {
 		// nothing
 	}
-	else if (strmemcmp(tmp, PRODUCT_SU18_STR, len) == TRUE) {
+	else if (mce_strmemcmp(tmp, PRODUCT_SU18_STR, len) == TRUE) {
 		product_id = PRODUCT_SU18;
-	} else if (strmemcmp(tmp, PRODUCT_RX34_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RX34_STR, len) == TRUE) {
 		product_id = PRODUCT_RX34;
-	} else if (strmemcmp(tmp, PRODUCT_RX44_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RX44_STR, len) == TRUE) {
 		product_id = PRODUCT_RX44;
-	} else if (strmemcmp(tmp, PRODUCT_RX48_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RX48_STR, len) == TRUE) {
 		product_id = PRODUCT_RX48;
-	} else if (strmemcmp(tmp, PRODUCT_RX51_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RX51_STR, len) == TRUE) {
 		product_id = PRODUCT_RX51;
-	} else if (strmemcmp(tmp, PRODUCT_RX71_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RX71_STR, len) == TRUE) {
 		product_id = PRODUCT_RX71;
-	} else if (strmemcmp(tmp, PRODUCT_RM680_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RM680_STR, len) == TRUE) {
 		product_id = PRODUCT_RM680;
-	} else if (strmemcmp(tmp, PRODUCT_RM690_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RM690_STR, len) == TRUE) {
 		product_id = PRODUCT_RM690;
-	} else if (strmemcmp(tmp, PRODUCT_RM696_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RM696_STR, len) == TRUE) {
 		product_id = PRODUCT_RM696;
-	} else if (strmemcmp(tmp, PRODUCT_RM716_STR, len) == TRUE) {
+	} else if (mce_strmemcmp(tmp, PRODUCT_RM716_STR, len) == TRUE) {
 		product_id = PRODUCT_RM716;
 	}
 	free(tmp);

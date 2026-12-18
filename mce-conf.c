@@ -27,22 +27,21 @@
 
 #include "mce.h"
 #include "mce-log.h"
+#include "mce-lib.h"
 #include "modules/led.h"
 
 #include <glob.h>
 
 /** Pointer to the keyfile structure where config values are read from */
-static gpointer keyfile = NULL;
+static GKeyFile *mce_conf_cached_keyfile = NULL;
 
 /** Internal helper for insuring valid keyfile pointer is available
  *
- * @param keyfilepointer custom key file, or NULL to use the default one
- *
  * @returns non-null keyfile pointer, or aborts
  */
-static gpointer mce_conf_get_keyfile(void)
+static GKeyFile *mce_conf_get_keyfile(void)
 {
-	if( !keyfile ) {
+	if( !mce_conf_cached_keyfile ) {
 		/* Earlier it was possible to have mce running with NULL
 		 * keyfile. Now the only reasons that might happen are:
 		 *   1) mce_conf_init() was not called yet
@@ -53,7 +52,7 @@ static gpointer mce_conf_get_keyfile(void)
 			"properly initializing it");
 		mce_abort();
 	}
-	return keyfile;
+	return mce_conf_cached_keyfile;
 }
 
 /** Check if configuration group is available
@@ -64,8 +63,8 @@ static gpointer mce_conf_get_keyfile(void)
  */
 gboolean mce_conf_has_group(const gchar *group)
 {
-	gpointer keyfileptr = mce_conf_get_keyfile();
-	return g_key_file_has_group(keyfileptr, group);
+	GKeyFile *keyfile = mce_conf_get_keyfile();
+	return g_key_file_has_group(keyfile, group);
 }
 
 /** Check if configuration key is available
@@ -77,9 +76,9 @@ gboolean mce_conf_has_group(const gchar *group)
  */
 gboolean mce_conf_has_key(const gchar *group, const gchar *key)
 {
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 	GError *error = NULL;
-	gboolean res = g_key_file_has_key(keyfileptr, group, key, &error);
+	gboolean res = g_key_file_has_key(keyfile, group, key, &error);
 	g_clear_error(&error);
 	return res;
 }
@@ -90,7 +89,6 @@ gboolean mce_conf_has_key(const gchar *group, const gchar *key)
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param defaultval The default value to use if the key isn't set
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, the default value on failure
  */
 gboolean mce_conf_get_bool(const gchar *group, const gchar *key,
@@ -99,9 +97,9 @@ gboolean mce_conf_get_bool(const gchar *group, const gchar *key,
 	gboolean tmp = FALSE;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_boolean(keyfileptr, group, key, &error);
+	tmp = g_key_file_get_boolean(keyfile, group, key, &error);
 
 	if (error != NULL) {
 		mce_log(LL_DEBUG,
@@ -122,7 +120,6 @@ gboolean mce_conf_get_bool(const gchar *group, const gchar *key,
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param defaultval The default value to use if the key isn't set
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, the default value on failure
  */
 gint mce_conf_get_int(const gchar *group, const gchar *key,
@@ -131,9 +128,9 @@ gint mce_conf_get_int(const gchar *group, const gchar *key,
 	gint tmp = -1;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_integer(keyfileptr, group, key, &error);
+	tmp = g_key_file_get_integer(keyfile, group, key, &error);
 
 	if (error != NULL) {
 		mce_log(LL_DEBUG,
@@ -154,7 +151,6 @@ gint mce_conf_get_int(const gchar *group, const gchar *key,
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param length The length of the list, or NULL if not needed
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, NULL on failure
  */
 gint *mce_conf_get_int_list(const gchar *group, const gchar *key,
@@ -163,9 +159,9 @@ gint *mce_conf_get_int_list(const gchar *group, const gchar *key,
 	gint *tmp = NULL;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_integer_list(keyfileptr, group, key,
+	tmp = g_key_file_get_integer_list(keyfile, group, key,
 					  length, &error);
 
 	if (error != NULL) {
@@ -187,7 +183,6 @@ gint *mce_conf_get_int_list(const gchar *group, const gchar *key,
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param defaultval The default value to use if the key isn't set
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, the default value on failure
  */
 gchar *mce_conf_get_string(const gchar *group, const gchar *key,
@@ -196,9 +191,9 @@ gchar *mce_conf_get_string(const gchar *group, const gchar *key,
 	gchar *tmp = NULL;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_string(keyfileptr, group, key, &error);
+	tmp = g_key_file_get_string(keyfile, group, key, &error);
 
 	if (error != NULL) {
 		mce_log(LL_DEBUG,
@@ -223,7 +218,6 @@ gchar *mce_conf_get_string(const gchar *group, const gchar *key,
  * @param group The configuration group to get the value from
  * @param key The configuration key to get the value of
  * @param length The length of the list, or NULL if not needed
- * @param keyfileptr A keyfile pointer, or NULL to use the default keyfile
  * @return The configuration value on success, NULL on failure
  */
 gchar **mce_conf_get_string_list(const gchar *group, const gchar *key,
@@ -232,9 +226,9 @@ gchar **mce_conf_get_string_list(const gchar *group, const gchar *key,
 	gchar **tmp = NULL;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_string_list(keyfileptr, group, key,
+	tmp = g_key_file_get_string_list(keyfile, group, key,
 					 length, &error);
 
 	if (error != NULL) {
@@ -294,9 +288,9 @@ gchar **mce_conf_get_keys(const gchar *group, gsize *length)
 	gchar **tmp = NULL;
 	GError *error = NULL;
 
-	gpointer keyfileptr = mce_conf_get_keyfile();
+	GKeyFile *keyfile = mce_conf_get_keyfile();
 
-	tmp = g_key_file_get_keys(keyfileptr, group, length, &error);
+	tmp = g_key_file_get_keys(keyfile, group, length, &error);
 
 	if (error != NULL) {
 		mce_log(LL_WARN,
@@ -311,65 +305,100 @@ gchar **mce_conf_get_keys(const gchar *group, gsize *length)
 	return tmp;
 }
 
-/** Copy key value key value from one keyfile to another
+/** Modify key value list based on value list from another keyfile
  *
- * @param dest keyfile to modify
- * @param srce keyfile to copy from
- * @param grp  value group to copy
- * @param key  value key to copy
+ * @param old  Previous value
+ * @param val  Value modifiers
+ *
+ * @return modified value to use
  */
-static void mce_conf_override_key(GKeyFile *dest, GKeyFile *srce,
-			       const char *grp, const char *key)
+static gchar *mce_conf_modify_value(const char *old, const char *val)
 {
-	gchar *val = g_key_file_get_value(srce, grp, key, 0);
-	if( val ) {
-		//mce_log(LL_NOTICE, "[%s] %s = %s", grp, key, val);
-		g_key_file_set_value(dest, grp, key, val);
-		g_free(val);
+	gchar  *use    = NULL;
+	gchar **values = mce_strv_new(old);
+	gchar **params = mce_strv_new(val);
+
+	params = mce_strv_remove(params, "");
+
+	for( size_t i = 0; params[i]; ++i ) {
+		const gchar *item = params[i];
+		switch( *item ) {
+		case '=':
+			values = mce_strv_clear(values);
+			values = mce_strv_append(values, item + 1);
+			break;
+		case '-':
+			values = mce_strv_remove(values, item + 1);
+			break;
+		case '+':
+			values = mce_strv_add(values, item + 1);
+			break;
+		default:
+			values = mce_strv_append(values, item);
+			break;
+		}
 	}
+
+	values = mce_strv_remove(values, "");
+
+	use = mce_strv_to_string(values);
+
+	mce_strv_free(params);
+	mce_strv_free(values);
+
+	return use;
+}
+
+/** Override key value list based on values from another keyfile
+ *
+ * @param old  Previous value
+ * @param val  Override value
+ *
+ * @return modified value to use
+ */
+static gchar *mce_conf_override_value(const char *old, const char *val)
+{
+	// This is just to conform with pattern
+	(void)old;
+	return g_strdup(val);
 }
 
 /** Augment key value with data from another file
  *
- * @param dest keyfile to modify
- * @param srce keyfile to add from
- * @param grp  value group to add
- * @param key  value key to add
+ * @param old  Previous value
+ * @param val  Values to append
+ *
+ * @return modified value to use
  */
-static void mce_conf_append_key(GKeyFile *dest, GKeyFile *srce,
-			       const char *grp, const char *key)
+static gchar *mce_conf_append_value(const char *old, const char *val)
 {
-	gchar *val = g_key_file_get_value(srce, grp, key, 0);
+	gchar  *use    = NULL;
+	gchar **values = mce_strv_new(old);
+	gchar **params = mce_strv_new(val);
 
-	if( val ) {
-		gchar *old = g_key_file_get_value(dest, grp, key, 0);
-		gchar *tmp = 0;
+	params = mce_strv_remove(params, "");
 
-		if( old && *old ) {
-			tmp = g_strconcat(val, ";", old, NULL);
-		}
+	for( size_t i = 0; params[i]; ++i )
+		values = mce_strv_append(values, params[i]);
 
-		//mce_log(LL_NOTICE, "[%s] %s = %s", grp, key, tmp ?: val);
-		g_key_file_set_value(dest, grp, key, tmp ?: val);
+	values = mce_strv_remove(values, "");
 
-		g_free(tmp);
-		g_free(old);
-		g_free(val);
-	}
+	use = mce_strv_to_string(values);
+
+	mce_strv_free(params);
+	mce_strv_free(values);
+
+	return use;
 }
 
-/** Merge value from one keyfile to another
+/** Predicate for: setting is subject to legacy auto-append rules
  *
- * Existing values will be overridden, except for values
- * in group [evdev] that are appended to existing data.
+ * @param grp  Group name
+ * @param key  Key name
  *
- * @param dest keyfile to modify
- * @param srce keyfile to merge from
- * @param grp  value group to merge
- * @param key  value key to merge
+ * @return true if auto-append applies, false otherwise
  */
-static void mce_conf_merge_key(GKeyFile *dest, GKeyFile *srce,
-			       const char *grp, const char *key)
+static bool mce_conf_key_is_auto_append(const char *grp, const char *key)
 {
 	/* groups/keys to append instead of overriding */
 	static const struct {
@@ -395,18 +424,53 @@ static void mce_conf_merge_key(GKeyFile *dest, GKeyFile *srce,
 		}
 	};
 
-	for( size_t i = 0; ; ++i ) {
-		if( lut[i].grp == NULL ) {
-			mce_conf_override_key(dest, srce, grp, key);
-			break;
-		}
+	for( size_t i = 0; lut[i].grp; ++i ) {
 		if( strcmp(lut[i].grp, grp) )
 			continue;
-		if( !lut[i].key || !strcmp(lut[i].key, key) ) {
-			mce_conf_append_key(dest, srce, grp, key);
-			break;
+		if( lut[i].key && strcmp(lut[i].key, key) )
+			continue;
+		return true;
+	}
+	return false;
+}
+
+/** Merge value from one keyfile to another
+ *
+ * Existing values will be overridden, except for values
+ * in group [evdev] that are appended to existing data.
+ *
+ * @param dest keyfile to modify
+ * @param srce keyfile to merge from
+ * @param grp  value group to merge
+ * @param key  value key to merge
+ */
+static void mce_conf_merge_key(GKeyFile *dest, GKeyFile *srce,
+			       const char *grp, const char *key)
+{
+	static const char modify[] = "@modify;";
+
+	gchar *old = g_key_file_get_value(dest, grp, key, NULL);
+	gchar *val = g_key_file_get_value(srce, grp, key, 0);
+	gchar *use = NULL;
+
+	if( val ) {
+		if( g_str_has_prefix(val, modify) )
+			use = mce_conf_modify_value(old, val + sizeof modify - 1);
+		else if( mce_conf_key_is_auto_append(grp, key) )
+			use = mce_conf_append_value(old, val);
+		else
+			use = mce_conf_override_value(old, val);
+
+		if( g_strcmp0(old, use) ) {
+			mce_log(LL_NOTICE, "[%s] %s := %s", grp, key, use);
+			g_key_file_set_value(dest, grp, key, use);
 		}
 	}
+
+	g_free(use);
+	g_free(val);
+	g_free(old);
+
 }
 
 /** Merge group of values from one keyfile to another
@@ -455,6 +519,287 @@ static int mce_conf_glob_error_cb(const char *path, int err)
 	return 0;
 }
 
+/* Property names used for array of values in [LEDPatternHybris] section */
+static const char * const hybris_led_property_names[] = {
+	MCE_CONF_LED_PATTERN_PRIORITY,
+	MCE_CONF_LED_PATTERN_SCREEN_ON,
+	MCE_CONF_LED_PATTERN_TIMEOUT,
+	MCE_CONF_LED_PATTERN_ON_PERIOD,
+	MCE_CONF_LED_PATTERN_OFF_PERIOD,
+	MCE_CONF_LED_PATTERN_RGB24,
+	NULL
+};
+
+/* Property names used for values in special sections */
+static const struct {
+	const char *key;   // Property name in new config
+	const char *group; // Group name in old config
+} hybris_led_property_mapping[] = {
+	{ MCE_CONF_LED_PATTERN_BREATHING_OVERRIDE, MCE_CONF_LED_PATTERN_BREATHING_GROUP },
+	{ MCE_CONF_LED_PATTERN_AW91XXX_BYTECODE,   MCE_CONF_LED_PATTERN_AW91XXX_GROUP   },
+};
+
+/** Check if name matches requirements for led pattern name
+ *
+ * @param name  String to check
+ *
+ * @return true if name is valid led pattern name, false otherwise
+ */
+static bool mce_conf_is_led_pattern_name(const char *name)
+{
+	return name && g_str_has_prefix(name, MCE_CONF_LED_PATTERN_GROUP_PREFIX);
+}
+
+/** Migrate value from one keyfile object to another
+ *
+ * @param dst_ini  Destination keyfile object
+ * @param dst_grp  Destination group name
+ * @param dst_key  Destination key name
+ * @param src_ini  Source keyfile object
+ * @param src_grp  Source group name
+ * @param src_key  Source key name
+ */
+static void mce_conf_migrate_value(GKeyFile *dst_ini, const char *dst_grp, const char *dst_key,
+				   GKeyFile *src_ini, const char *src_grp, const char *src_key)
+{
+	gchar *new_value = g_key_file_get_string(src_ini, src_grp, src_key, NULL);
+	if( new_value ) {
+		if( mce_log_p(LL_DEBUG) ) {
+			gchar *old_value = g_key_file_get_string(dst_ini, dst_grp, dst_key, NULL);
+			if( old_value && g_strcmp0(old_value, new_value) )
+				mce_log(LL_DEBUG, "[%s] %s: %s -> %s", dst_grp, dst_key, old_value, new_value);
+			g_free(old_value);
+		}
+
+		g_key_file_set_string(dst_ini, dst_grp, dst_key, new_value);
+		g_free(new_value);
+	}
+}
+
+/** Migrate LED pattern properties from array of values / pattern in [LEDPatternHybris]
+ *
+ * @param work  Keyfile object to migrate to
+ * @param ini   Keyfile object to migrate from
+ */
+static void mce_conf_import_hybris_led_section(GKeyFile *work, GKeyFile *ini)
+{
+	const char *group = MCE_CONF_LED_PATTERN_HYBRIS_GROUP;
+
+	gsize   pattern_cnt = 0;
+	gchar **pattern_arr = g_key_file_get_keys(ini, group, &pattern_cnt, NULL);
+
+	for( gsize p = 0; p < pattern_cnt; ++p ) {
+		const gchar *pattern = pattern_arr[p];
+
+		if( !mce_conf_is_led_pattern_name(pattern) ) {
+		    mce_log(LL_WARN, "[%s] %s: invalid LED pattern name", group, pattern);
+		    g_key_file_remove_key(ini, group, pattern, NULL);
+		    continue;
+		}
+
+		gsize   value_cnt = 0;
+		gchar **value_arr = g_key_file_get_string_list(ini, group, pattern, &value_cnt, NULL);
+
+		for( gsize v = 0; v < value_cnt && hybris_led_property_names[v]; ++v )
+			g_key_file_set_string(work, pattern, hybris_led_property_names[v], value_arr[v]);
+
+		// Normalize original value to avoid diagnostic noise from false positive changes
+		g_key_file_set_string_list(ini, group, pattern, (const gchar * const *)value_arr, value_cnt);
+
+		g_strfreev(value_arr);
+	}
+
+	g_strfreev(pattern_arr);
+}
+
+/** Migrate LED pattern properties from array of value / pattern in special groups
+ *
+ * @param work  Keyfile object to migrate to
+ * @param ini   Keyfile object to migrate from
+ */
+static void mce_conf_import_hybris_led_values(GKeyFile *work, GKeyFile *ini)
+{
+	for( gsize j = 0; j < G_N_ELEMENTS(hybris_led_property_mapping); ++j ) {
+		const gchar *key   = hybris_led_property_mapping[j].key;
+		const gchar *group = hybris_led_property_mapping[j].group;
+
+		gsize   pattern_cnt = 0;
+		gchar **pattern_arr = g_key_file_get_keys(ini, group, &pattern_cnt, NULL);
+
+		for( gsize p = 0; p < pattern_cnt; ++p ) {
+		    const gchar *pattern = pattern_arr[p];
+
+		    if( !mce_conf_is_led_pattern_name(pattern) ) {
+			mce_log(LL_WARN, "[%s] %s: invalid LED pattern name", group, pattern);
+			g_key_file_remove_key(ini, group, pattern, NULL);
+			continue;
+		    }
+
+		    mce_conf_migrate_value(work, pattern, key, ini, group, pattern);
+		}
+
+		g_strfreev(pattern_arr);
+	}
+}
+
+/** Migrate older "hybris" format LED pattern configuration data
+ *
+ * @param work  Keyfile object to migrate to
+ * @param ini   Keyfile object to migrate from
+ */
+static void mce_conf_import_hybris_led_properties(GKeyFile *work, GKeyFile *ini)
+{
+	mce_conf_import_hybris_led_section(work, ini);
+	mce_conf_import_hybris_led_values(work, ini);
+}
+
+/** Import LED pattern properties in group / pattern format
+ *
+ * @param work  Keyfile object to import to
+ * @param ini   Keyfile object to import from
+ */
+static void mce_conf_import_led_properties(GKeyFile *work, GKeyFile *ini)
+{
+	gsize   group_cnt = 0;
+	gchar **group_arr = g_key_file_get_groups(ini, &group_cnt);
+
+	for( size_t g = 0; group_arr && group_arr[g]; ++g ) {
+		const gchar *group = group_arr[g];
+
+		if( !mce_conf_is_led_pattern_name(group) )
+			continue;
+
+		gsize   key_cnt = 0;
+		gchar **key_arr = g_key_file_get_keys(ini, group, &key_cnt, NULL);
+
+		for( gsize k = 0; k < key_cnt; ++k )
+			mce_conf_migrate_value(work, group, key_arr[k], ini, group, key_arr[k]);
+
+		g_strfreev(key_arr);
+	}
+	g_strfreev(group_arr);
+}
+
+/** Update older "hybris" format LED pattern configuration data
+ *
+ * @param work  Keyfile object to update
+ */
+static void mce_conf_update_hybris_led_properties(GKeyFile *work)
+{
+	gsize   group_cnt = 0;
+	gchar **groups  = g_key_file_get_groups(work, &group_cnt);
+
+	for( size_t g = 0; g < group_cnt; ++g ) {
+		const gchar *pattern = groups[g];
+
+		if( !mce_conf_is_led_pattern_name(pattern) )
+			continue;
+
+		for( gsize j = 0; j < G_N_ELEMENTS(hybris_led_property_mapping); ++j ) {
+			const gchar *key   = hybris_led_property_mapping[j].key;
+			const gchar *group = hybris_led_property_mapping[j].group;
+
+			mce_conf_migrate_value(work, group, pattern, work, pattern, key);
+		}
+
+		gchar *value_arr[G_N_ELEMENTS(hybris_led_property_names)] = {};
+
+		gsize value_cnt = 0;
+		for( gsize v = 0; hybris_led_property_names[v]; ++v ) {
+			gchar *value = g_key_file_get_string(work, pattern, hybris_led_property_names[v], NULL);
+
+			value_arr[value_cnt++] = value ?: g_strdup("");
+		}
+		value_arr[value_cnt] = NULL;
+
+		g_key_file_set_string_list(work, MCE_CONF_LED_PATTERN_HYBRIS_GROUP, pattern,
+					   (const gchar * const *)value_arr, value_cnt);
+
+		for( gsize v = 0; v < value_cnt; ++v )
+			g_free(value_arr[v]);
+	}
+
+	g_strfreev(groups);
+}
+
+/** Combine old and new style led pattern configuration data
+ *
+ * As an example
+ *
+ * Base configuration in old format:
+ *
+ *   [LEDPatternHybris]
+ *   PatternPowerOn=10;3;0;500;500;ff0000
+ *
+ *   [LEDPatternBreathingOverride]
+ *   PatternPowerOn=true
+ *
+ * And override in new format:
+ *
+ *   [PatternPowerOn]
+ *   Priority=7
+ *   BreathingOverride=false
+ *
+ * Gets combined into:
+ *
+ *   [PatternPowerOn]
+ *   Priority=7
+ *   ScreenOn=3
+ *   Timeout=0
+ *   OnPeriod=500
+ *   OffPeriod=500
+ *   RGB24=ff0000
+ *   BreathingOverride=false
+ *
+ * And converted back to old format too:
+ *
+ *   [LEDPatternHybris]
+ *   PatternPowerOn=7;3;0;500;500;ff0000
+ *
+ *   [LEDPatternBreathingOverride]
+ *   PatternPowerOn=false
+ *
+ * So that we have more degrees of freedom when writing configuration
+ * files without requiring changes to code that is using these values.
+ *
+ * @param ini  Keyfile object
+ */
+static void mce_conf_migrate_led_patterns(GKeyFile *ini)
+{
+
+	GKeyFile *work = g_key_file_new();
+
+	// Initialize from old-style properties
+	mce_conf_import_hybris_led_properties(work, ini);
+
+	// Override using new-style properties
+	mce_conf_import_led_properties(work, ini);
+
+	// Make the result old-style compliant
+	// (so that code using these does not need to be changed)
+	mce_conf_update_hybris_led_properties(work);
+
+	// And copy back to actual data set
+	gsize   group_cnt = 0;
+	gchar **group_arr = g_key_file_get_groups(work, &group_cnt);
+
+	for( size_t g = 0; g < group_cnt; ++g ) {
+		const gchar  *group = group_arr[g];
+
+		gsize   key_cnt = 0;
+		gchar **key_arr = g_key_file_get_keys(work, group, &key_cnt, NULL);
+
+		for( gsize k = 0; k < key_cnt; ++k )
+			mce_conf_migrate_value(ini, group, key_arr[k], work, group, key_arr[k]);
+
+		g_strfreev(key_arr);
+	}
+
+	g_strfreev(group_arr);
+
+	g_key_file_free(work);
+}
+
 /** Process config data from /etc/mce/mce.d/xxx.ini files
  */
 static GKeyFile *mce_conf_read_ini_files(void)
@@ -462,9 +807,7 @@ static GKeyFile *mce_conf_read_ini_files(void)
 	static const char pattern[] = MCE_CONF_DIR"/[0-9][0-9]*.ini";
 
 	GKeyFile *ini = g_key_file_new();
-	glob_t    gb;
-
-	memset(&gb, 0, sizeof gb);
+	glob_t    gb  = {};
 
 	if( glob(pattern, 0, mce_conf_glob_error_cb, &gb) != 0 ) {
 		mce_log(LL_WARN, "no mce configuration ini-files found");
@@ -488,6 +831,8 @@ static GKeyFile *mce_conf_read_ini_files(void)
 		g_key_file_free(tmp);
 	}
 
+	mce_conf_migrate_led_patterns(ini);
+
 EXIT:
 	globfree(&gb);
 
@@ -508,7 +853,7 @@ EXIT:
  * XXX: If this is made case insensitive,
  *      we could search for "* touchscreen" instead
  */
-static const gchar *const touch_builtin[] = {
+static const gchar *const mce_conf_builtin_touch_devices[] = {
 	/** Input layer name for the Atmel mXT touchscreen */
 	"Atmel mXT Touchscreen",
 
@@ -531,7 +876,7 @@ static const gchar *const touch_builtin[] = {
 /**
  * List of drivers that provide keyboard events
  */
-static const gchar *const keybd_builtin[] = {
+static const gchar *const mce_conf_builtin_keybd_devices[] = {
 	/** Input layer name for the TWL4030 keyboard/keypad */
 	"TWL4030 Keypad",
 
@@ -599,7 +944,7 @@ static const gchar *const keybd_builtin[] = {
 /**
  * List of drivers that we should not monitor
  */
-static const gchar *const black_builtin[] = {
+static const gchar *const mce_conf_builtin_blacklisted_devices[] = {
 	/** Input layer name for the AMI305 magnetometer */
 	"ami305 magnetometer",
 
@@ -638,13 +983,13 @@ static const gchar *const black_builtin[] = {
 };
 
 /** List of touchscreen event devices obtained from ini files */
-static gchar **touch_cached = NULL;
+static gchar **mce_conf_cached_touch_devices = NULL;
 
 /** List of keyboard event devices obtained from ini files */
-static gchar **keybd_cached = NULL;
+static gchar **mce_conf_cached_keybd_devices = NULL;
 
 /** List of blacklisted event devices obtained from ini files */
-static gchar **black_cached = NULL;
+static gchar **mce_conf_cached_blacklisted_devices = NULL;
 
 /**
  * Init function for the mce-conf component
@@ -655,23 +1000,23 @@ gboolean mce_conf_init(void)
 {
 	gboolean status = FALSE;
 
-	if( !(keyfile = mce_conf_read_ini_files()) )
+	if( !(mce_conf_cached_keyfile = mce_conf_read_ini_files()) )
 		goto EXIT;
 
-	touch_cached = g_key_file_get_string_list(keyfile,
-						  "evdev",
-						  "touch",
-						  0, 0);
+	mce_conf_cached_touch_devices = g_key_file_get_string_list(mce_conf_cached_keyfile,
+								   "evdev",
+								   "touch",
+								   0, 0);
 
-	keybd_cached = g_key_file_get_string_list(keyfile,
-						  "evdev",
-						  "keybd",
-						  0, 0);
+	mce_conf_cached_keybd_devices = g_key_file_get_string_list(mce_conf_cached_keyfile,
+								   "evdev",
+								   "keybd",
+								   0, 0);
 
-	black_cached = g_key_file_get_string_list(keyfile,
-						  "evdev",
-						  "black",
-						  0, 0);
+	mce_conf_cached_blacklisted_devices = g_key_file_get_string_list(mce_conf_cached_keyfile,
+									 "evdev",
+									 "black",
+									 0, 0);
 	status = TRUE;
 
 EXIT:
@@ -683,26 +1028,27 @@ EXIT:
  */
 void mce_conf_exit(void)
 {
-	g_strfreev(touch_cached), touch_cached = 0;
-	g_strfreev(keybd_cached), keybd_cached = 0;
-	g_strfreev(black_cached), black_cached = 0;
+	g_strfreev(mce_conf_cached_touch_devices), mce_conf_cached_touch_devices = NULL;
+	g_strfreev(mce_conf_cached_keybd_devices), mce_conf_cached_keybd_devices = NULL;
+	g_strfreev(mce_conf_cached_blacklisted_devices), mce_conf_cached_blacklisted_devices = NULL;
 
-	if( keyfile ) g_key_file_free(keyfile), keyfile = 0;
+	if( mce_conf_cached_keyfile )
+		g_key_file_free(mce_conf_cached_keyfile), mce_conf_cached_keyfile = NULL;
 
 	return;
 }
 
 const gchar * const *mce_conf_get_touchscreen_event_drivers(void)
 {
-	return (const gchar*const*)touch_cached ?: touch_builtin;
+	return (const gchar*const*)mce_conf_cached_touch_devices ?: mce_conf_builtin_touch_devices;
 }
 
 const gchar * const *mce_conf_get_keyboard_event_drivers(void)
 {
-	return (const gchar*const*)keybd_cached ?: keybd_builtin;
+	return (const gchar*const*)mce_conf_cached_keybd_devices ?: mce_conf_builtin_keybd_devices;
 }
 
 const gchar * const *mce_conf_get_blacklisted_event_drivers(void)
 {
-	return (const gchar*const*)black_cached ?: black_builtin;
+	return (const gchar*const*)mce_conf_cached_blacklisted_devices ?: mce_conf_builtin_blacklisted_devices;
 }
