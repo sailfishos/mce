@@ -1,3 +1,13 @@
+mce (1.122.9) precise; urgency=low
+
+  * [mce] Use mce prefix for mce utility functions
+  * [mce] Add string array utility functions
+  * [conf] Use common prefix for module variable naming
+  * [conf] Add generic way to modify setting value lists
+  * [conf] New LED pattern configuration format. Fixes JB#66297
+
+ -- Simo Piiroinen <simo.piiroinen@jolla.com>  Fri, 18 Dec 2026 12:47:43 +0200
+
 mce (1.122.8) precise; urgency=low
 
   * [leds] Add PowerSaveMode indicator pattern. JB#65697
